@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="compare-api" content="">
-<title>DocShift · Scholarship notice comparison</title>
+<title>DocShift · Scholarship application review</title>
 <link rel="stylesheet" href="style.css"><script defer src="app.bundle.js"></script>
 </head><body>
 <header><div class="wrap bar">
@@ -34,23 +34,31 @@
 </dialog>
 <section id="intro">
 <div class="hero">
-<div><div class="eyebrow">SCHOLARSHIP NOTICE CHECKER</div>
-<h1>What changed<br> <em>for you?</em></h1>
-<p class="lead">Compare two scholarship notices and see which new requirements affect your application.</p>
-<div class="actions"><button class="primary" id="start">Compare notices <span>→</span></button><button class="outline demo">Try the sample</button></div>
+<div><div class="eyebrow">SCHOLARSHIP APPLICATIONS</div>
+<h1>Check before<br> <em>you apply.</em></h1>
+<p class="lead">See what changed in a notice, catch mistakes in your form and find missing documents before you submit.</p>
 <p class="hint">Use fictional data only. Files stay in this tab.</p></div>
 <div class="art" aria-hidden="true"><div class="sheet old"><small>01 &nbsp; ORIGINAL</small><h3>Student Grant</h3><i></i><i></i><i></i><i></i></div>
 <div class="sheet revised"><small>02 &nbsp; REVISED</small><h3>Student Grant</h3><i></i><i></i><b>Minimum marks</b><div class="delta"><del>60%</del> → <strong>70%</strong></div><i></i><i></i></div>
 <div class="flag"><b>↗</b><div>New requirement<br><small>Your marks · 68%</small></div></div></div>
 </div>
-<div class="steps"><article><small>01 / DOCUMENTS</small><h3>Add both versions</h3>Choose the original and revised files.</article><article><small>02 / CHANGES</small><h3>Trace each change</h3>Check the exact wording and page number.</article><article><small>03 / IMPACT</small><h3>Make an action list</h3>Enter your details and save a report.</article></div>
+<div class="steps modes">
+<article><small>01 / NOTICE COMPARISON</small><h3>NoticeLens</h3><p>Compare two notices and see how each change affects you.</p><button class="outline" id="start">Compare notices →</button><button class="demo">Try the sample</button></article>
+<article><small>02 / APPLICATION CHECK</small><h3>FormGuard</h3><p>Check a filled form and its supporting documents against one notice.</p><button class="outline" id="guard-start">Check a form →</button><button id="guard-demo">Try FormGuard</button></article>
+<article><small>03 / BOTH TOOLS</small><h3>Complete Analysis</h3><p>Compare both versions, then check your application against the revision.</p><button class="primary" id="full-start">Run both checks →</button><button id="full-demo">Try both tools</button></article>
+</div>
 </section>
 <div id="workspace" hidden>
-<nav><button>01 &nbsp; Documents</button><button>02 &nbsp; Changes</button><button>03 &nbsp; My impact</button></nav>
-<section id="docs"><h2>Choose your documents</h2><p><span id="upload-privacy">Use fictional records only.</span> Choose English documents or photos. PDF, JPG, PNG and WebP up to 12 MB. DOCX and TXT up to 2 MB. PDFs up to 10 pages.</p>
+<nav><button>01 &nbsp; Documents</button><button>02 &nbsp; Changes</button><button>03 &nbsp; My impact</button><button hidden>04 &nbsp; Readiness</button></nav>
+<section id="docs"><h2 id="doc-heading">Choose your documents</h2><p><span id="upload-privacy">Use fictional records only.</span> Choose English documents or photos. PDF, JPG, PNG and WebP up to 12 MB. DOCX and TXT up to 2 MB. PDFs up to 10 pages.</p>
 <div class="grid" id="slots"></div>
+<section id="attachments" hidden>
+<div class="bar"><h3>Supporting documents</h3><span class="hint" id="support-count"></span></div>
+<p>Add one file at a time. Check the detected type or choose it yourself. Select Passport photo before adding a portrait to skip text recognition.</p>
+<div id="support-list" class="grid"></div>
+</section>
 <details><summary>Supported format & sample files</summary>
-<p>Use one requirement per line or a simple two-column table. Try “Minimum percentage – 70%”, “Family income limit: ₹2.5 lakh” or “Apply by 24 December 2026”. Use month names or YYYY-MM-DD for clarity. Use UTF-8 for TXT. For printed English, use clear, evenly lit photos. OCR runs on this device. Use “Scan as images” to reread a PDF with a poor text layer. Handwriting and password-protected documents are unsupported. Download the examples to try your own upload.</p><div id="examples" class="grid"></div></details>
+<p>Use one requirement per line or a simple two-column table. Try “Minimum percentage – 70%”, “Family income limit: ₹2.5 lakh” or “Apply by 24 December 2026”. Use month names or YYYY-MM-DD for clarity. Use UTF-8 for TXT. For printed English, use clear, evenly lit photos. OCR runs on this device. Use “Scan as images” to reread a PDF with a poor text layer. Handwriting and password-protected documents are unsupported. Download the examples to try your own upload.</p><div id="examples" class="grid"></div><div id="guard-examples" class="grid" hidden></div></details>
 <div class="actions"><button class="primary" id="compare" disabled>Compare notices →</button><button class="outline" id="swap" disabled>⇄ Swap notices</button><button class="outline demo">Load sample PDFs</button></div></section>
 <section id="changes" hidden>
 <div class="bar compare-heading">
@@ -78,6 +86,7 @@
 </dialog>
 </section>
 <section id="personal" hidden><h2 id="impact-title">My application report</h2><p id="sources"></p>
+<button id="open-guard" class="primary" hidden>View application readiness →</button>
 <div id="views" role="group" aria-label="Application tools">
 <button aria-controls="report-view" aria-pressed="true">Report</button>
 <button aria-controls="checklist" aria-pressed="false">Checklist <span id="task-count"></span></button>
@@ -139,6 +148,11 @@
 </div>
 <p class="hint">The three checks cover marks, income and certificate status. The deadline stays fixed. Verify any exceptions in the official notice.</p>
 </div>
+</section>
+<section id="guard" hidden>
+<div class="bar"><h2>Application readiness</h2><div class="actions"><button id="guard-edit" class="outline">Change files</button><button id="guard-print" class="primary">Print / Save PDF</button></div></div>
+<p id="guard-source"></p>
+<div id="guard-body"></div>
 </section></div>
 <footer>DocShift &nbsp; / &nbsp; AWS Winter League 2026 <span>PDF · DOCX · TXT · JPG · PNG · WebP</span></footer>
 </main></body></html>

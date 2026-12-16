@@ -134,7 +134,7 @@ export function review(file,index,commit){
   const text=editor.value
   draft[current].text=text
   const fields=extract([{text,page:draft[current].page}],index===2)
-  $('scan-fields').textContent=fields.filter(f=>f.value!=null).length+' of '+fields.length+' fields read on this page'
+  $('scan-fields').textContent=index>=3?'Check names, values and validity dates against the image.':fields.filter(f=>f.value!=null).length+' of '+fields.length+' fields read on this page'
   save.textContent=seen.size<draft.length?'Next unread page →':'Confirm text'
  }
  function setZoom(enabled){

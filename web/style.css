@@ -296,3 +296,69 @@ body:has(#scan-review[open]){overflow:hidden}
  .scan-toolbar{gap:6px;font-size:14px}
  #scan-title{font-size:22px}
 }
+
+/* Mode selection and application review */
+.hero{padding:26px 0;grid-template-columns:1.35fr 1fr}
+.hero h1{font-size:clamp(52px,5.4vw,76px)}
+.hero .lead{margin-bottom:12px}
+.art{width:min(100%,370px);justify-self:end}
+.modes{padding:20px 0;gap:18px}
+.modes article{display:flex;flex-direction:column;align-items:start;padding:22px 24px 8px;border:1px solid var(--line);border-radius:16px;background:white}
+.modes article:last-child{background:#e6f4ec;border-color:#b6ddcb}
+.modes h3{font-size:25px;margin:7px 0}
+.modes p{margin:0 0 16px;flex:1}
+.modes button{width:100%;padding:11px 12px}
+#attachments{border-block:1px solid var(--line);padding:14px 0 20px;margin-top:16px}
+#attachments p{margin:0 0 10px}
+.grid.single{grid-template-columns:1fr 1fr}
+#support-list select{max-width:100%}
+#guard-source{margin-top:0}
+.guard-banner{background:var(--ink);color:white;border-radius:18px;padding:22px 28px}
+.guard-banner small{color:#9ce4c5}
+.guard-banner h3{font:normal clamp(30px,3vw,44px)/1.1 Georgia,serif;letter-spacing:-.03em}
+.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.metric{display:grid;gap:4px;text-align:left;border-radius:12px;background:white;border:1px solid var(--line);padding:16px}
+.metric:hover{background:#edf8ef}
+.metric b{font:normal 34px Georgia,serif;color:var(--ink)}
+.metric span:last-child,.repair label span span{font-size:14px;font-weight:400;color:#48605f}
+.repair:not(:empty){margin-top:22px;background:#edf4ef;padding:18px 24px;border-radius:16px}
+.repair p{margin-top:0}
+.repair label{display:flex;gap:14px;padding:10px 0;border-top:1px solid #cfdfd5;cursor:pointer}
+.repair label span span{display:block}
+.repair input{flex:none;width:20px;height:20px;accent-color:var(--green)}
+.repair input:checked+span b{text-decoration:line-through}
+.findings h3{font-size:25px;margin:32px 0 14px}
+.finding{border:1px solid var(--line);background:white;margin-bottom:8px;padding:14px 20px;border-radius:12px}
+.finding p{margin:5px 0}
+.badge{font-size:14px;font-weight:600;border-radius:16px;padding:3px 12px;color:#146346;background:#dcf5e9}
+.fail .badge{color:#952d22;background:#ffe6dc}
+.review .badge{background:#fff1d6;color:#764406}
+.citations{font-size:14px;padding:0;border:none;margin:8px 0 0}
+.citations summary{color:var(--green)}
+.citations>div{border-left:3px solid #aad6c5;padding-left:12px}
+@media(max-width:850px){
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .modes{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+ .hero,.grid.single{grid-template-columns:1fr}
+ .hero .art{display:none}
+ .hero h1{margin:12px 0}
+ .hero{padding:20px 0 4px}
+ .hero .lead{font-size:17px;margin:8px 0}
+ .modes article{padding:18px 18px 4px}
+ #guard h2{margin-bottom:4px}
+ #guard-source{margin-top:14px}
+ .repair:not(:empty){padding:12px 16px}
+}
+@media print{
+ #open-guard,.metrics,.repair{display:none}
+ .guard-banner,.finding,.badge{color:black;background:white;padding:4px}
+ .guard-banner small{color:black}
+ .finding,.citations>div{break-inside:avoid}
+ .citations{font-size:9pt}
+ .citations summary{display:none}
+ .findings h3{margin:12px 0;font-size:14pt}
+}
+.finding .values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:8px;margin:10px 0}
+.values>div{background:#f1f5f3;padding:8px 12px;border-radius:8px}

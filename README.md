@@ -1,6 +1,14 @@
 # DocShift
 
-DocShift compares two versions of a scholarship notice and shows students which changes affect their application. It checks minimum marks, family income, the bonafide certificate requirement and the application deadline. Each result links back to the wording in both notices.
+DocShift helps students catch changes and mistakes before they submit a scholarship application. Choose a mode based on the files you have.
+
+| Mode | What to upload | What you get |
+| --- | --- | --- |
+| NoticeLens | Original and revised notices, optional applicant record | Side-by-side changes, evidence, personal impact and a simulator |
+| FormGuard | One official notice, a filled application and any supporting files | A readiness report and a checklist of corrections |
+| Complete Analysis | Both notices, a filled application and any supporting files | Both reviews, with the application checked against the revision |
+
+Each mode includes a fictional example. Select **Try FormGuard** to explore a filled application with a mismatched percentage, different income figures and an expired certificate. Use **Try both tools** to trace changes from the original notice into the application review.
 
 In the fictional sample, a student with **68%** cleared the original 60% cutoff. The revised notice raises it to 70%, makes a missing certificate mandatory and moves the deadline forward by six days. The income ceiling also drops, but the student still meets it.
 
@@ -19,12 +27,29 @@ npm run build
 
 Open `web/index.html` in Chrome. Once built, DocShift works offline without an AWS account. On Windows, use `npm.cmd` if PowerShell blocks `npm`.
 
-## Try the sample
+## Try NoticeLens
 
 1. Choose **Try the sample**. Select a row to see the source passages side by side, with highlights and PDF page numbers.
 2. Choose **Check my impact** to see which changes affect the sample applicant. For a new comparison, you can enter details manually or supply an applicant record.
 3. Open **Checklist** to track tasks, print the list or save it as a PDF. You can also export the report and download the revised deadline as a calendar event.
 4. In **Simulator**, try 70% marks and an available certificate. Both issues clear in the simulation. The original profile, report and checklist stay unchanged.
+
+## Check an application with FormGuard
+
+1. Choose **Check a form**. Add one official notice and a filled form. Open **Supported format & sample files** for downloadable examples.
+2. Add up to ten supporting files, one at a time. Check the document type suggested from the text. For a portrait, select **Passport photo** before uploading the image.
+3. Choose **Check application**. Select a category to inspect the findings and open **Source evidence** to see where the values came from. Print the report or save it as a PDF.
+4. Review the correction checklist, update the original files and replace them to run a fresh check. Ticking an item records your progress without changing the findings. Standalone checklist ticks last for the current review. In Complete Analysis the corrections appear in the **My impact** checklist.
+
+### What the checks cover
+
+- **Form fields** include contact details, birth date, academic marks, income, declaration status and required questions. Use one labelled value per line. Mark required fields with an asterisk or list them under `Required fields:` in the notice. Basic named PDF text fields and declaration checkboxes are supported. Some PDF forms may need to be exported as a flattened copy.
+- **Consistency** compares labelled entries across documents. A small spelling difference or extra initial prompts review. Conflicting values appear side by side. Where only marks obtained and total marks are given, check the calculated percentage against the issuer's grading method.
+- **Completeness** looks for a list under `Required documents:` or an explicit instruction to attach a document. Supported types include marksheets, income, bonafide, domicile and caste certificates, identity documents, passport photos, signed declarations and bank passbooks.
+- **Eligibility** checks the entered details against the marks threshold, family income limit, bonafide certificate requirement and deadline. The dashboard uses the uploaded form even when the impact report or simulator has been edited.
+- **Validity** checks issue and expiry dates against the device date, the closing date and recognized conditions such as `Income certificate must be no older than 6 months`. A bonafide certificate can also be checked against the notice's academic year.
+
+Use fictional records only. These are rule-based checks for printed English and simple layouts. Verify all findings, missing fields, conditional rules and unsupported requirements yourself. A file marked provided means it was identified in the upload. DocShift cannot authenticate documents, inspect signatures, verify a portrait or decide final eligibility.
 
 ## Compare scans and photos
 
@@ -44,7 +69,7 @@ Use clear print, simple tables or one labelled field per line. Month names or `Y
 
 - **Document reading** runs in the browser. PDF.js reads searchable PDFs, fflate unpacks DOCX files and Tesseract.js runs English OCR in a web worker. The build bundles the OCR engine and language data separately so they load only when needed.
 - **Comparison** uses [shared patterns](backend/patterns.json) to recognize different labels, date formats and rupee amounts, including lakh notation. The [browser](web/rules.mjs) and [Python](backend/lambda_function.py) implementations normalize values before comparing them.
-- **Privacy** depends on the selected mode. Offline processing keeps all data on the device. Connected builds send both notice texts, including corrections and page numbers, to `POST /compare` with a 128 KiB request limit. Files, applicant records and simulator inputs stay in the browser. Use fictional data only.
+- **Privacy** depends on the selected mode. Offline processing keeps all data on the device. FormGuard runs locally even in a connected build. In connected builds, NoticeLens and Complete Analysis send both notice texts, including corrections and page numbers, to `POST /compare` with a 128 KiB request limit. Original files, applicant records, supporting documents and simulator inputs stay in the browser. Use fictional data only.
 - **Saved progress** is optional. The browser stores a fingerprint and completed task IDs for one checklist. **Start over** clears the current session. **Delete all saved progress** removes the saved checklist.
 
 ## Optional Python API and AWS deployment
@@ -61,6 +86,7 @@ The browser tests use Playwright with installed Chrome. Stop the local API befor
 npm test
 npm run test:comparison
 npm run test:planner
+npm run test:guard
 npm run test:recognition
 npm run test:ocr
 npm run test:api

@@ -70,7 +70,7 @@ export function applicationTools(){
  const sliders=['marks-range','income-range'].map($)
  const remember=$('remember')
  let rules=[],profile=[],tasks=[],checked=new Set(),scope='',fingerprint='',revision=0
- let originalKey=null
+ let originalKey=null, corrections=[]
 
  function view(active){
   for(const b of viewButtons){
@@ -90,6 +90,7 @@ export function applicationTools(){
   const issues=tasks.filter(t=>t.i<3&&t.priority===0).length
   const warnings=[]
   if(issues)warnings.push(issues+' profile '+(issues===1?'check needs':'checks need')+' attention.')
+  if(corrections.length)warnings.push('Check the FormGuard findings against your uploaded application.')
   if(rules[3].state==='Needs review')warnings.push('Verify the deadline.')
   $('plan-notice').textContent=warnings.join(' ')||'All three profile checks meet the revised rules. Check the full notice before applying.'
  }
@@ -225,10 +226,11 @@ export function applicationTools(){
 
  return {
   clear(){revision++;rules=[];profile=[];checked.clear();scope='';fingerprint='';originalKey=null},
-  load(data,files){
+  load(data,files,actions=[]){
+   corrections=actions
    rules=data
    view(viewButtons[0])
-   const fileKey=JSON.stringify(files.map(f=>f?.pages))
+   const fileKey=JSON.stringify(actions.length?[files.map(f=>[f?.pages,f?.kind]),actions]:files.map(f=>f?.pages))
    if(originalKey!==fileKey){
     originalKey=fileKey
     profile=[]
@@ -245,6 +247,8 @@ export function applicationTools(){
    }
    profile=values
    tasks=tasksFor(rules,values)
+   tasks.push(...corrections)
+   tasks.sort((a,b)=>a.priority-b.priority)
    renderTasks()
    restore()
    resetScenario()

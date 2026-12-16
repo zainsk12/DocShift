@@ -19,6 +19,7 @@
     "test:recognition": "node build.mjs && npm run package:lambda && node tests/recognition.cjs",
     "test:comparison": "node build.mjs && node tests/comparison.cjs",
     "test:planner": "node build.mjs && node tests/planner.cjs",
+    "test:guard": "node build.mjs && node tests/guard.mjs",
     "test:ocr": "node build.mjs && node tests/ocr.cjs"
   }
 }

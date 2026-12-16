@@ -1,3 +1,5 @@
+import {audit,types,identify,formFields,profileData,widgetLines} from './guard.mjs'
+import {dashboard,examples} from './guard-view.js'
 import {scanner,review} from './ocr.js'
 import {applicationTools,profileValues} from './planner.mjs'
 import {createComparison} from './comparison.mjs'
@@ -7,6 +9,8 @@ import * as worker from 'pdfjs-dist/build/pdf.worker.mjs'
 import {labels,profileLabels,extract,compare,impact,format} from './rules.mjs'
 globalThis.pdfjsWorker=worker
 const $=id=>document.getElementById(id)
+let mode='lens',nextType='',guardReport
+const modes={lens:'NoticeLens',guard:'FormGuard',full:'Complete Analysis'}
 const files=[null,null,null],titles=['Original notice','Revised notice','Applicant record']
 const samples=SAMPLES.map((data,i)=>new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],['original.pdf','revised.pdf','profile.pdf'][i],{type:'application/pdf'}))
 const tabs=[...document.querySelectorAll('nav button')],fields=['marks','income','cert'].map($)
@@ -15,7 +19,7 @@ const endpoint=document.querySelector('meta[name="compare-api"]').content
 if(endpoint){
  const local=endpoint==='/compare'
  document.querySelector('.privacy').textContent=local?'Local Python API':'Cloud comparison'
- const note='Use fictional records only. Both notice texts go to the '+(local?'local Python':'cloud')+' API. Applicant details stay in this tab.'
+ const note='Use fictional records only. NoticeLens and Complete Analysis send both notice texts to the '+(local?'local Python':'cloud')+' API. Applicant details stay in this tab.'
  document.querySelector('.hint').textContent=note
  $('upload-privacy').textContent=note
 }
@@ -28,9 +32,9 @@ function show(step){
  $('clear').hidden=step===-1&&!files.some(Boolean)
  $('alert').textContent=''
  tabs.forEach((b,i)=>{
-  $(['docs','changes','personal'][i]).hidden=i!==step
+  $(['docs','changes','personal','guard'][i]).hidden=i!==step
   b.setAttribute('aria-current',i===step?'step':'false')
-  b.disabled=i>0&&!rules.length
+  b.disabled=i===3?!guardReport:i>0&&!rules.length
  })
  const h=document.querySelector('section:not([hidden]) h1, #workspace:not([hidden]) section:not([hidden]) h2')
  if(h){h.tabIndex=-1;h.focus({preventScroll:true})}
@@ -38,7 +42,37 @@ function show(step){
 }
 tabs.forEach((b,i)=>b.onclick=()=>show(i))
 $('home').onclick=()=>show(-1)
-$('start').onclick=()=>show(0)
+function enter(choice,demo=false){
+ if(mode!==choice){
+  files.splice(0,files.length,null,null,null)
+  mode=choice
+  nextType=''
+  invalidate(true)
+ }
+ const single=mode==='guard', lens=mode==='lens'
+ tabs[1].hidden=tabs[2].hidden=single
+ tabs[3].hidden=$('open-guard').hidden=$('attachments').hidden=lens
+ tabs[3].textContent=(single?'02':'04')+'   Readiness'
+ $('swap').hidden=single
+ $('doc-heading').textContent=modes[mode]
+ $('compare').textContent=single?'Check application →':lens?'Compare notices →':'Compare and check →'
+ $('slots').classList.toggle('single',single)
+ $('upload-privacy').textContent=single||!endpoint?'Use fictional records only. All checks run in this tab.':document.querySelector('.hint').textContent
+ if(endpoint)document.querySelector('.privacy').textContent=single?'Local processing':endpoint==='/compare'?'Local Python API':'Cloud comparison'
+ document.querySelector('#docs .demo').textContent=lens?'Load sample PDFs':'Load sample application'
+ $('examples').hidden=!lens
+ $('guard-examples').hidden=lens
+ $('guard-examples').firstElementChild.hidden=single
+ show(0)
+ if(demo)sampleRun()
+}
+$('open-guard').onclick=()=>show(3)
+$('guard-edit').onclick=()=>show(0)
+$('guard-print').onclick=()=>window.print()
+for(const [name,start,demo] of [['lens','start',document.querySelector('.demo')],['guard','guard-start',$('guard-demo')],['full','full-start',$('full-demo')]]){
+ $(start).onclick=()=>enter(name)
+ demo.onclick=()=>enter(name,true)
+}
 $('clear').onclick=()=>location.reload()
 $('back').onclick=()=>show(1)
 $('next').onclick=()=>show(2)
@@ -77,14 +111,44 @@ $('swap').onclick=()=>{
 }
 function editScan(i){
  review(files[i],i,updated=>{
+  if(i===2&&mode!=='lens')updated.data=profileData(updated)
   files[i]=updated
   invalidate(i===2)
  })
 }
+const typeOptions=()=>[new Option('Detect from text',''),...Object.entries(types).map(([id,t])=>new Option(t.label,id))]
 function slots(){
- $('slots').innerHTML=titles.map((title,i)=>'<article class="slot"><small>0'+(i+1)+(i===2?' · OPTIONAL':' · REQUIRED')+'</small><h3>'+title+'</h3><input hidden type="file" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" id="file'+i+'"><button class="drop" aria-label="Choose '+title+'">'+(files[i]?'✓ '+esc(files[i].name)+'<br>Replace file':'<strong>↑</strong>Drop file or browse')+'</button>'+(files[i]?'<button class="remove">Remove</button>':'')+'</article>').join('')
- document.querySelectorAll('.slot').forEach((card,i)=>{
+ const single=mode==='guard'
+ titles.splice(0,titles.length,'Original notice',single?'Official notice':'Revised notice',mode==='lens'?'Applicant record':'Filled application')
+ $('slots').replaceChildren()
+ $('support-list').replaceChildren()
+ $('support-count').textContent=(files.length-3)+' of 10 files'
+ const count=mode==='lens'?3:Math.min(files.length+1,13)
+ for(let i=single?1:0;i<count;i++){
+  const doc=files[i],extra=i>=3
+  if(extra)titles[i]='Supporting document'
+  const card=document.createElement('article')
+  card.className='slot'
+  const label=extra?(doc?'ATTACHMENT '+(i-2):'ADD A DOCUMENT'):'0'+(i+(single?0:1))+(i===2&&mode==='lens'?' · OPTIONAL':' · REQUIRED')
+  card.innerHTML='<small>'+label+'</small>'+(extra?'':'<h3>'+titles[i]+'</h3>')+
+   '<input hidden type="file" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" id="file'+i+'"><button class="drop" aria-label="Choose '+titles[i]+'">'+(doc?'✓ '+esc(doc.name)+'<br>Replace file':'<strong>↑</strong>Drop file or browse')+'</button>'+(doc?'<button class="remove">Remove</button>':'')
+  $(extra?'support-list':'slots').append(card)
   const f=$('file'+i),drop=card.querySelector('.drop')
+  if(extra){
+   const select=document.createElement('select')
+   select.setAttribute('aria-label','Type of supporting document '+(i-2))
+   select.append(...typeOptions())
+   select.value=doc?doc.kind||'':nextType
+   if(doc){
+    select.disabled=!!doc.portrait
+    if(!doc.portrait)select.querySelector('option[value="photo"]').disabled=true
+   }
+   select.onchange=()=>{
+    if(doc){doc.kind=select.value;invalidate(false)}
+    else nextType=select.value
+   }
+   drop.before(select)
+  }
   drop.onclick=()=>f.click()
   f.onchange=()=>{if(f.files.length)load([[i,f.files[0]]]);f.value=''}
   drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')}
@@ -94,42 +158,53 @@ function slots(){
    if(e.dataTransfer.files.length!==1){$('alert').textContent='Drop one file per slot.';return}
    load([[i,e.dataTransfer.files[0]]])
   }
-  const doc=files[i]
-  if(doc){
-   drop.after(coverage(doc,i))
-   const control=(text,fn)=>{
-    const button=document.createElement('button')
-    button.className='scan-option'
-    button.textContent=text
-    button.onclick=fn
-    card.querySelector('.remove').before(button)
-   }
-   if(doc.scans?.length)control(doc.verified?'Edit reviewed text':'Review OCR to continue',()=>editScan(i))
-   if(doc.pdf&&doc.scans.length<doc.pages.length)control('Scan as images',()=>load([[i,doc.pdf]],false,true))
+  if(!doc)continue
+  if(extra||i===2&&mode!=='lens'){
+   const note=document.createElement('div')
+   note.className='coverage'
+   note.textContent=extra?(doc.kind?'Selected type · ':'Detected · ')+(types[doc.kind||identify(doc)]?.label||'Check document type'):Object.keys(formFields(doc)).length+' labelled fields found'
+   drop.after(note)
+  }else drop.after(coverage(doc,i))
+  const control=(text,fn)=>{
+   const button=document.createElement('button')
+   button.className='scan-option'
+   button.textContent=text
+   button.onclick=fn
+   card.querySelector('.remove').before(button)
   }
-  if(files[i])card.querySelector('.remove').onclick=()=>{files[i]=null;invalidate(i===2)}
- })
+  if(doc.scans?.length)control(doc.verified?'Edit reviewed text':'Review OCR to continue',()=>editScan(i))
+  if(doc.pdf&&doc.scans.length<doc.pages.length)control('Scan as images',()=>load([[i,doc.pdf]],false,true))
+  card.querySelector('.remove').onclick=()=>{if(extra)files.splice(i,1);else files[i]=null;invalidate(i===2)}
+ }
  $('swap').disabled=!files[0]||!files[1]
- $('compare').disabled=$('swap').disabled||files.some(f=>f?.verified===false)
+ $('compare').disabled=!files[1]||(!single&&!files[0])||(mode!=='lens'&&!files[2])||files.some(f=>f?.verified===false)
 }
 function invalidate(profile){
+ guardReport=null
+ $('guard-body').replaceChildren()
  rules=[]
  comparison.clear()
  tools.clear()
  if(profile)reset()
  slots();show(0)
 }
-async function read(file,i,force=false){
+async function read(file,i,force=false,kind=''){
  const session=scanner()
- try{return await decodeFile(file,i,force,session)}
+ try{return await decodeFile(file,i,force,session,kind)}
  finally{session.stop()}
 }
-async function decodeFile(file,i,force,session){
+async function decodeFile(file,i,force,session,kind){
  const ext=file.name.split('.').pop().toLowerCase()
  const photo=['jpg','jpeg','png','webp'].includes(ext)
  const max=photo||ext==='pdf'?12:2
  if((!photo&&!['pdf','docx','txt'].includes(ext))||!file.size||file.size>max*1000000)
   throw Error('Choose a supported, nonempty file up to '+max+' MB.')
+ if(i>=3&&kind==='photo'){
+  if(!photo)throw Error('Choose a JPEG, PNG or WebP portrait.')
+  const image=await createImageBitmap(file)
+  image.close()
+  return {name:file.name,pages:[],portrait:true}
+ }
  if(photo){
   const scan=await session.photo(file)
   const pages=[{page:1,text:scan.text}]
@@ -159,11 +234,17 @@ async function decodeFile(file,i,force,session){
     text+=item.str+(item.hasEOL?'\n':' ')
     y=top
    }
+   if(i===2&&mode!=='lens'&&!force){
+    const widgets=widgetLines(await source.getAnnotations(),text)
+    if(widgets)text+='\n'+widgets
+   }
    if(!text.trim()){
     const scan=await session.pdf(source,page,doc.numPages)
     scans.push(scan)
     text=scan.text
    }
+   if(mode!=='lens'&&text.length+pages.reduce((sum,p)=>sum+p.text.length,0)>131072)
+    throw Error('Choose a shorter document with at most 128K characters.')
    pages.push({page,text})
    source.cleanup()
   }
@@ -182,9 +263,16 @@ async function load(entries,demo=false,force=false){
  $('workspace').inert=$('intro').inert=document.querySelector('header').inert=true
  let idx
  try{
-  const next=files.slice()
-  for(const [i,file] of entries){idx=i;next[i]=await read(file,i,force)}
-  files.splice(0,3,...next)
+  const next=demo?[null,null,null]:files.slice()
+  for(const [i,file] of entries){
+   idx=i
+   const kind=demo?'':files[i]?.kind??nextType
+   next[i]=await read(file,i,force,kind)
+   if(i===2&&mode!=='lens')next[i].data=profileData(next[i])
+   if(i>=3)next[i].kind=kind
+  }
+  nextType=''
+  files.splice(0,files.length,...next)
   invalidate(entries.some(([i])=>i===2))
   if(demo)await run()
   else if(files[idx].verified===false)editScan(idx)
@@ -195,7 +283,18 @@ async function load(entries,demo=false,force=false){
   $('workspace').inert=$('intro').inert=document.querySelector('header').inert=false
  }
 }
-document.querySelectorAll('.demo').forEach(b=>b.onclick=()=>load([...samples.entries()],true))
+function sampleRun(){
+ nextType=''
+ const entries=mode==='lens'?[...samples.entries()]:examples(mode==='full')
+ return load(entries,true)
+}
+document.querySelector('#docs .demo').onclick=sampleRun
+for(const [,file] of examples(true)){
+ const link=document.createElement('a')
+ link.download=link.textContent=file.name
+ link.href=URL.createObjectURL(file)
+ $('guard-examples').append(link)
+}
 $('examples').innerHTML=samples.map((f,i)=>'<div><a download="'+f.name+'" href="'+URL.createObjectURL(f)+'">'+f.name+' ↓</a><pre></pre></div>').join('')
 function proof(field,name){
  return '<div><b>'+esc(name)+'</b>'+ (field.evidence.map(e=> '<p>'+(/\.pdf$/i.test(name)?'Page '+e.page+' · ':'')+esc(e.quote)+'</p>').join('')||'<p>No matching field</p>')+'</div>'
@@ -204,6 +303,11 @@ function evidence(r){
  return '<div class="proof">'+proof(r.before,files[0].name)+proof(r.after,files[1].name)+'</div>'
 }
 async function run(){
+ if(mode!=='lens'){
+  guardReport=audit(files[1],files[2],files.slice(3))
+  dashboard(guardReport,files[1],files[2],mode==='full')
+  if(mode==='guard'){show(3);return}
+ }
  const body=JSON.stringify({original:files[0].pages,revised:files[1].pages})
  if(new TextEncoder().encode(body).length>131072){
   $('alert').textContent='Notice text exceeds 128 KiB. Choose shorter notices.';window.scrollTo(0,0);return
@@ -239,7 +343,7 @@ async function run(){
  const caption=f=>f.name+(f.scans?.length?(f.scans.some(s=>s.text!==s.original)?' (edited OCR)':' (reviewed OCR)'):'')
  $('sources').textContent=caption(files[0])+' → '+caption(files[1])+' · '+(files[2]?caption(files[2]):'Manual profile')
  comparison.load(rules,files.slice(0,2))
- tools.load(rules,files)
+ tools.load(rules,files,guardReport?.tasks)
  const deadline=rules[3].after.value
  $('calendar').hidden=!Number.isInteger(deadline)||!Number.isFinite(new Date(deadline).getTime())
  report();show(1)
@@ -284,7 +388,7 @@ Promise.all(samples.map(async(f,i)=>{
 })).catch(()=>{$('alert').textContent='Sample preview unavailable. Reload to retry.'})
 let closed=[]
 window.addEventListener('beforeprint',()=>{
- closed=[...document.querySelectorAll('#results details:not([open])')]
+ closed=[...document.querySelectorAll('#results details:not([open]),#guard details:not([open])')]
  closed.forEach(d=>d.open=true)
 })
 window.addEventListener('afterprint',()=>closed.forEach(d=>d.open=false))
