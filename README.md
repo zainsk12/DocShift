@@ -6,7 +6,22 @@
 
 Use Node.js 24 and npm. From the repository root run `npm ci`, then `npm run build`. On Windows PowerShell use `npm.cmd` if script execution is restricted. Open `web/index.html` in current Chrome. The generated `web/app.bundle.js` includes PDF.js and the three fictional PDFs and is ignored by Git. Rebuild after changes to scripts or samples. For GitHub Pages run `npm run pages -- https://YOUR-ID.lambda-url.ap-south-1.on.aws/` with your real public Function URL. Publish the generated docs folder from main. Run `npm run test:pages` to simulate both hosts locally.
 
-Choose **Try the sample**, expand a change to inspect both pages, then choose **Check my impact**. Change 68 to 70 and mark the certificate available. Both new issues should clear. Print or save as PDF to include all evidence. Start over clears the tab. For uploads, open **Supported format & sample files**. Use one labelled field per line, dates like 24 Dec 2026 and fictional data only. The parser expects the exact labels shown, and an optional leading item number.
+Choose **Try the sample**, expand a change to inspect both pages, then choose **Check my impact**. Change 68 to 70 and mark the certificate available. Both new issues should clear. Print or save as PDF to include all evidence. Start over clears the tab. For uploads, open **Supported format & sample files**. Use one labelled field per line, dates like 24 Dec 2026 and fictional data only. Mix PDF, DOCX and UTF-8 TXT in any slot. Try samples/original.pdf with samples/revised-phrases.txt and samples/profile-phrases.txt. Expect four changes, two new issues and a deadline six days earlier.
+
+## Review the notices side by side
+
+Select **Try the sample**, then select a row on **Changes**. Both documents scroll to the matching source text. Use the arrows or the field selector to move between rules. Choose **All passages** to see other wording differences. Press Escape to return. On narrow screens the two reading panes stack. The reader shows extracted text with normalized spacing, not the file’s original layout.
+
+- **Added** and **Removed** describe a certificate becoming required or optional. Use **Documents → Swap notices → Compare notices** to try the reverse direction.
+- **Modified** shows a change in marks, income or deadline. **Unchanged** means the extracted values match, even with different wording.
+- **Review** covers unsupported, missing or repeated entries. A one-sided match alone cannot establish that a rule was added or removed. Other lines tagged **Original only** or **Revised only** are text differences and do not change the eligibility checks.
+- Edit **My impact**, then return to **Changes** to see the updated personal indicators. Run `npm run test:comparison` for the browser checks.
+
+## Recognition
+
+The browser and Python share backend/patterns.json. Run `npm run test:recognition` to compare results against the packaged function. Use a label and value on one line, adjacent lines or simple two-column rows. Bullets, numbered lists and semicolon-separated fields work. Examples include “Minimum percentage – 70 percent”, “Income ceiling: ₹2.5 lakh”, “Bona fide certificate is not required” and “Apply by 24th December 2026”. Numeric dates use day-first order when unambiguous. Prefer YYYY-MM-DD. Missing, repeated or unsupported values need review.
+
+Evidence shows original wording with normalized spacing and PDF page numbers. DOCX body text and TXT are treated as one continuous document without page numbers. Complex tables, headers, scans, category-specific exceptions and unrestricted prose can be missed. Verify the quoted evidence before relying on any result.
 
 Run `npm test` with Chrome installed to rebuild and run Playwright locally. Set BROWSER_CHANNEL to msedge for Edge. Tests cover extraction, uploads, threshold boundaries, profile edits, mobile widths, network isolation, identical notices, reversed notices and print generation.
 
@@ -14,7 +29,7 @@ Run `npm test` with Chrome installed to rebuild and run Playwright locally. Set 
 
 After the frontend build, run `python backend/local.py` from the root and open http://127.0.0.1:8765. Check for **Local Python API**. Directly opening web/index.html still runs offline. Both modes keep applicant details in the browser. Stop the server with Ctrl+C.
 
-Run `npm run test:api` with port 8765 free. Python 3.10+ needs no extra packages. Rebuild the Lambda archive with `python -m zipfile -c backend/docshift.zip backend/lambda_function.py`. See [manual AWS setup](backend/AWS.md). Cloud deployment is pending.
+Run `npm run test:api` with port 8765 free. Python 3.10+ needs no extra packages. Rebuild the Lambda archive with `npm run package:lambda`. See [manual AWS setup](backend/AWS.md). Cloud deployment is pending.
 
 ## Delivery calendar · IST
 
@@ -28,7 +43,7 @@ Run `npm run test:api` with port 8765 free. Python 3.10+ needs no extra packages
 
 ## Design and scope
 
-1. **Documents** — Two labelled slots for original and revised English text PDFs. Optional applicant record or manual profile. Offer a one-click fictional example. Show file names and replace/remove controls. Limit each PDF to 2 MB and 10 pages for the demo. Reject encrypted or unreadable files with a clear recovery message.
+1. **Documents** — Two labelled slots for original and revised English documents. Optional applicant record or manual profile. Offer a one-click fictional example. Show file names and replace/remove controls. Limit files to 2 MB and PDFs to 10 pages for the demo. Reject encrypted or unreadable files with a clear recovery message.
 2. **Changes** — Compare minimum marks, maximum family income in INR, certificate requirement and deadline. Preserve source quotes, page numbers and both values. Show unchanged rules separately. Missing or contradictory text needs review. Never infer that a missing rule was waived.
 3. **My impact** — Evaluate the same profile against both versions. Separate new issues from existing issues, resolved issues and unchanged results. Show deadlines as dates and days moved. Allow corrections with a manual override label. Print the report with evidence. Never claim the scholarship will be awarded.
 

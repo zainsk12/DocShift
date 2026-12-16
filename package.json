@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "fflate": "^0.8.4",
     "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
@@ -11,6 +12,9 @@
     "test": "node build.mjs && node tests/preview.cjs",
     "test:api": "node build.mjs && python -m unittest discover -s tests && node tests/api.cjs",
     "pages": "node build.mjs && node pages.mjs",
-    "test:pages": "node build.mjs && node tests/pages.mjs"
+    "test:pages": "node build.mjs && node tests/pages.mjs",
+    "package:lambda": "python -m zipfile -c backend/docshift.zip backend/lambda_function.py backend/patterns.json",
+    "test:recognition": "node build.mjs && npm run package:lambda && node tests/recognition.cjs",
+    "test:comparison": "node build.mjs && node tests/comparison.cjs"
   }
 }

@@ -1,6 +1,8 @@
+import {createComparison} from './comparison.mjs'
+import {readText} from './documents.js'
 import {getDocument} from 'pdfjs-dist'
 import * as worker from 'pdfjs-dist/build/pdf.worker.mjs'
-import {labels,extract,compare,impact,format} from './rules.mjs'
+import {labels,profileLabels,extract,compare,impact,format} from './rules.mjs'
 globalThis.pdfjsWorker=worker
 const $=id=>document.getElementById(id)
 const files=[null,null,null],titles=['Original notice','Revised notice','Applicant record']
@@ -13,9 +15,10 @@ if(endpoint){
  document.querySelector('.privacy').textContent=local?'Local Python API':'Cloud comparison'
  const note='Use fictional records only. Both notice texts go to the '+(local?'local Python':'cloud')+' API. Applicant details stay in this tab.'
  document.querySelector('.hint').textContent=note
- document.querySelector('#docs p').textContent=note+' Use English text PDFs up to 2 MB and 10 pages each.'
+ document.querySelector('#docs p').textContent=note+' Use English PDF, DOCX or TXT files up to 2 MB each. PDFs can have up to 10 pages.'
 }
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const comparison=createComparison()
 function show(step){
  $('intro').hidden=step!==-1
  $('workspace').hidden=step===-1
@@ -43,8 +46,34 @@ function reset(){
  fields.forEach((f,i)=>f.value=files[2]?.data[i].value??'')
  if(rules.length)report()
 }
+function coverage(file,i){
+ const names=i===2?profileLabels:labels
+ const problems=[]
+ file.data.forEach(({value,evidence},j)=>{
+  if(value!=null)return
+  const reason=!evidence.length?'label missing':evidence.length>1?'multiple entries':'unsupported value'
+  problems.push(names[j]+' · '+reason)
+ })
+ const count=names.length-problems.length
+ const note=document.createElement('div')
+ note.className='coverage'+(problems.length?' warning':'')
+ note.textContent=count+' of '+names.length+' fields read'
+ for(const issue of problems){
+  const line=document.createElement('div')
+  line.textContent=issue
+  note.append(line)
+ }
+ return note
+}
+$('swap').onclick=()=>{
+ const first=files[0]
+ files[0]=files[1]
+ files[1]=first
+ invalidate(false)
+ $('swap').focus()
+}
 function slots(){
- $('slots').innerHTML=titles.map((title,i)=>'<article class="slot"><small>0'+(i+1)+(i===2?' · OPTIONAL':' · REQUIRED')+'</small><h3>'+title+'</h3><input hidden type="file" accept=".pdf" id="file'+i+'"><button class="drop" aria-label="Choose '+title+'">'+(files[i]?'✓ '+esc(files[i].name)+'<br>Replace PDF':'<strong>↑</strong>Drop PDF or browse')+'</button>'+(files[i]?'<button class="remove">Remove</button>':'')+'</article>').join('')
+ $('slots').innerHTML=titles.map((title,i)=>'<article class="slot"><small>0'+(i+1)+(i===2?' · OPTIONAL':' · REQUIRED')+'</small><h3>'+title+'</h3><input hidden type="file" accept=".pdf,.docx,.txt" id="file'+i+'"><button class="drop" aria-label="Choose '+title+'">'+(files[i]?'✓ '+esc(files[i].name)+'<br>Replace file':'<strong>↑</strong>Drop file or browse')+'</button>'+(files[i]?'<button class="remove">Remove</button>':'')+'</article>').join('')
  document.querySelectorAll('.slot').forEach((card,i)=>{
   const f=$('file'+i),drop=card.querySelector('.drop')
   drop.onclick=()=>f.click()
@@ -53,21 +82,28 @@ function slots(){
   drop.ondragleave=()=>drop.classList.remove('over')
   drop.ondrop=e=>{
    e.preventDefault();drop.classList.remove('over')
-   if(e.dataTransfer.files.length!==1){$('alert').textContent='Drop one PDF per slot.';return}
+   if(e.dataTransfer.files.length!==1){$('alert').textContent='Drop one file per slot.';return}
    load([[i,e.dataTransfer.files[0]]])
   }
+  if(files[i])drop.after(coverage(files[i],i))
   if(files[i])card.querySelector('.remove').onclick=()=>{files[i]=null;invalidate(i===2)}
  })
- $('compare').disabled=!files[0]||!files[1]
+ $('swap').disabled=$('compare').disabled=!files[0]||!files[1]
 }
 function invalidate(profile){
  rules=[]
+ comparison.clear()
  if(profile)reset()
  slots();show(0)
 }
 async function read(file,i){
- if(!/\.pdf$/i.test(file.name)||!file.size||file.size>2000000)throw Error('Choose a nonempty PDF up to 2 MB.')
+ const ext=file.name.split('.').pop().toLowerCase()
+ if(!['pdf','docx','txt'].includes(ext)||!file.size||file.size>2000000)throw Error('Choose a nonempty PDF, DOCX or TXT up to 2 MB.')
  const bytes=new Uint8Array(await file.arrayBuffer())
+ if(ext!=='pdf'){
+  const pages=readText(bytes,ext)
+  return {name:file.name,pages,data:extract(pages,i===2)}
+ }
  if(!new TextDecoder().decode(bytes.slice(0,1024)).includes('%PDF-'))throw Error('This file is not a PDF.')
  const task=getDocument({data:bytes,isEvalSupported:false,useSystemFonts:true})
  try{
@@ -97,7 +133,7 @@ async function read(file,i){
 async function load(entries,demo=false){
  if(loading)return
  loading=true
- $('busy').textContent='Reading PDF text…'
+ $('busy').textContent='Reading document text…'
  $('alert').textContent=''
  $('workspace').inert=$('intro').inert=document.querySelector('header').inert=true
  let idx
@@ -117,7 +153,7 @@ async function load(entries,demo=false){
 document.querySelectorAll('.demo').forEach(b=>b.onclick=()=>load([...samples.entries()],true))
 $('examples').innerHTML=samples.map((f,i)=>'<div><a download="'+f.name+'" href="'+URL.createObjectURL(f)+'">'+f.name+' ↓</a><pre></pre></div>').join('')
 function proof(field,name){
- return '<div><b>'+esc(name)+'</b>'+ (field.evidence.map(e=>'<p>Page '+e.page+' · '+esc(e.quote)+'</p>').join('')||'<p>No matching field</p>')+'</div>'
+ return '<div><b>'+esc(name)+'</b>'+ (field.evidence.map(e=> '<p>'+(/\.pdf$/i.test(name)?'Page '+e.page+' · ':'')+esc(e.quote)+'</p>').join('')||'<p>No matching field</p>')+'</div>'
 }
 function evidence(r){
  return '<div class="proof">'+proof(r.before,files[0].name)+proof(r.after,files[1].name)+'</div>'
@@ -155,19 +191,32 @@ async function run(){
    $('workspace').inert=document.querySelector('header').inert=false
   }
  }else rules=compare(files[0].data,files[1].data)
- const n=rules.filter(r=>r.state==='Changed').length
- $('count').textContent=n+' confirmed change'+(n===1?'':'s')
- $('filenames').textContent=files[0].name+' → '+files[1].name
- $('sources').textContent=$('filenames').textContent+' · '+(files[2]?.name||'Manual profile')
- $('rows').innerHTML=['Changed','Needs review','Unchanged'].map(state=>{
-  const group=rules.filter(r=>r.state===state)
-  return group.length?'<h3>'+state+' · '+group.length+'</h3>'+group.map(r=>'<details '+(state==='Needs review'?'open':'')+'><summary>'+r.label+'<span>'+format(r.i,r.before.value)+' → '+format(r.i,r.after.value)+'</span></summary>'+evidence(r)+'</details>').join(''):''
- }).join('')
+ $('sources').textContent=files[0].name+' → '+files[1].name+' · '+(files[2]?.name||'Manual profile')
+ comparison.load(rules,files.slice(0,2))
+ const deadline=rules[3].after.value
+ $('calendar').hidden=!Number.isInteger(deadline)||!Number.isFinite(new Date(deadline).getTime())
  report();show(1)
+}
+$('calendar').onclick=()=>{
+ const deadline=rules[3].after.value
+ const stamp=ms=>new Date(ms).toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z')
+ const day=ms=>stamp(ms).slice(0,8)
+ const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//DocShift//Student Grant//EN',
+  'BEGIN:VEVENT','UID:'+crypto.randomUUID()+'@docshift.local','DTSTAMP:'+stamp(Date.now()),
+  'DTSTART;VALUE=DATE:'+day(deadline),'DTEND;VALUE=DATE:'+day(deadline+86400000),
+  'SUMMARY:Scholarship application deadline',
+  'DESCRIPTION:Confirm the closing time in the revised notice.',
+  'END:VEVENT','END:VCALENDAR','']
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'}))
+ link.download='DocShift-'+day(deadline)+'.ics'
+ link.click()
+ setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }
 $('compare').onclick=run
 function report(){
  const values=fields.map((f,i)=>i===2?f.value||undefined:f.value&&f.validity.valid?f.valueAsNumber:undefined)
+ comparison.update(values)
  const statuses=[]
  $('origin').textContent=files[2]?'Check extracted details before relying on them. Blank fields need manual review.':'Enter a fictional profile to check all three rules.'
  $('results').innerHTML=rules.map(r=>{

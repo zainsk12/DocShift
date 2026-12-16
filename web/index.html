@@ -16,22 +16,46 @@
 <div><div class="eyebrow">SCHOLARSHIP NOTICE CHECKER</div>
 <h1>What changed<br> <em>for you?</em></h1>
 <p class="lead">Compare two scholarship notices and see which new requirements affect your application.</p>
-<div class="actions"><button class="primary" id="start">Compare PDFs <span>→</span></button><button class="outline demo">Try the sample</button></div>
+<div class="actions"><button class="primary" id="start">Compare notices <span>→</span></button><button class="outline demo">Try the sample</button></div>
 <p class="hint">Use fictional data only. Files stay in this tab.</p></div>
 <div class="art" aria-hidden="true"><div class="sheet old"><small>01 &nbsp; ORIGINAL</small><h3>Student Grant</h3><i></i><i></i><i></i><i></i></div>
 <div class="sheet revised"><small>02 &nbsp; REVISED</small><h3>Student Grant</h3><i></i><i></i><b>Minimum marks</b><div class="delta"><del>60%</del> → <strong>70%</strong></div><i></i><i></i></div>
 <div class="flag"><b>↗</b><div>New requirement<br><small>Your marks · 68%</small></div></div></div>
 </div>
-<div class="steps"><article><small>01 / DOCUMENTS</small><h3>Add both versions</h3>Choose the original and revised PDFs.</article><article><small>02 / CHANGES</small><h3>Trace each change</h3>Check the exact wording and page number.</article><article><small>03 / IMPACT</small><h3>Make an action list</h3>Enter your details and save a report.</article></div>
+<div class="steps"><article><small>01 / DOCUMENTS</small><h3>Add both versions</h3>Choose the original and revised files.</article><article><small>02 / CHANGES</small><h3>Trace each change</h3>Check the exact wording and page number.</article><article><small>03 / IMPACT</small><h3>Make an action list</h3>Enter your details and save a report.</article></div>
 </section>
 <div id="workspace" hidden>
 <nav><button>01 &nbsp; Documents</button><button>02 &nbsp; Changes</button><button>03 &nbsp; My impact</button></nav>
-<section id="docs"><h2>Choose your documents</h2><p>Use fictional records only. Choose English, text-based PDFs up to 2 MB and 10 pages each.</p>
+<section id="docs"><h2>Choose your documents</h2><p>Use fictional records only. Choose English PDF, DOCX or TXT files up to 2 MB each. Text PDFs can have up to 10 pages.</p>
 <div class="grid" id="slots"></div>
 <details><summary>Supported format & sample files</summary>
-<p>Use one labelled field per line, as shown below. Scans, passwords and arbitrary layouts are unsupported. Download the examples to try your own upload.</p><div id="examples" class="grid"></div></details>
-<div class="actions"><button class="primary" id="compare" disabled>Compare notices →</button><button class="outline demo">Load sample PDFs</button></div></section>
-<section id="changes" hidden><h2 id="count"></h2><p id="filenames"></p><div id="rows"></div><button class="primary" id="next">Check my impact →</button></section>
+<p>Use one requirement per line or a simple two-column table. Try “Minimum percentage – 70%”, “Family income limit: ₹2.5 lakh” or “Apply by 24 December 2026”. Use month names or YYYY-MM-DD for clarity. Use UTF-8 for TXT. Scans and password-protected files are unsupported. Download the examples to try your own upload.</p><div id="examples" class="grid"></div></details>
+<div class="actions"><button class="primary" id="compare" disabled>Compare notices →</button><button class="outline" id="swap" disabled>⇄ Swap notices</button><button class="outline demo">Load sample PDFs</button></div></section>
+<section id="changes" hidden>
+<div class="bar compare-heading">
+<div><h2 id="count"></h2><p id="comparison-note"></p></div>
+<button class="primary" id="next">Check my impact →</button>
+</div>
+<div class="bar compare-tools">
+<div id="filters" role="group" aria-label="Filter requirements"></div>
+<button id="full-text" class="outline">Read both notices ↗</button>
+</div>
+<div id="rows" aria-label="Notice comparison"></div>
+<p class="hint" id="comparison-help">Select a row to see the highlighted passages. Only the four supported fields count toward confirmed changes.</p>
+<dialog id="reader" aria-labelledby="reader-title">
+<div class="bar reader-top">
+<h3 id="reader-title">Notice evidence</h3><button id="close-reader" aria-label="Close evidence">Close ×</button>
+</div>
+<div class="bar reader-controls">
+<button id="prev-rule" aria-label="Previous requirement">←</button>
+<select id="rule-picker" aria-label="Highlight requirement"></select>
+<button id="next-rule" aria-label="Next requirement">→</button>
+<span id="reader-status" role="status"></span>
+</div>
+<div id="papers"></div>
+<p id="reader-note"></p>
+</dialog>
+</section>
 <section id="personal" hidden><h2>My application report</h2><p id="sources"></p>
 <div class="panel"><h3>Applicant details</h3><p id="origin"></p><div class="grid">
 <label>Academic marks (%)<input type="number" min="0" max="100" step="any" id="marks" placeholder="e.g. 68"></label>
@@ -40,7 +64,7 @@
 </div><button id="restore">Reset applicant details</button></div>
 <p id="summary" role="status"></p><div id="results"></div>
 <p>Check the official notice for exceptions and other requirements. This report covers four fields and does not confirm eligibility.</p>
-<div class="actions"><button class="primary" id="print">Print / Save as PDF</button><button class="outline" id="back">Review changes</button></div>
+<div class="actions"><button class="primary" id="print">Print / Save as PDF</button><button class="outline" id="calendar" hidden>Download deadline (.ics)</button><button class="outline" id="back">Review changes</button></div>
 </section></div>
-<footer>DocShift &nbsp; / &nbsp; AWS Winter League 2026 <span>English text PDFs · Four supported fields</span></footer>
+<footer>DocShift &nbsp; / &nbsp; AWS Winter League 2026 <span>PDF · DOCX · TXT · Four supported fields</span></footer>
 </main></body></html>

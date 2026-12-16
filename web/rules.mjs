@@ -1,37 +1,65 @@
-const months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
+import P from '../backend/patterns.json' with {type:'json'}
 export const labels=['Minimum marks','Maximum family income','Bonafide certificate','Application deadline']
 export const profileLabels=['Academic marks','Family income','Bonafide certificate']
+const prefix=new RegExp(P.prefix)
+const separator=new RegExp(P.sep)
+const money=new RegExp(P.income), marks=new RegExp(P.marks), date=new RegExp(P.date)
+const compile=patterns=>patterns.map(p=>new RegExp('^'+p+'(?=$|[ :=|–—-])'))
+const noticePatterns=compile(P.notice), profilePatterns=compile(P.profile)
+
 function parse(i,s,profile){
- if(i===0 && /^\d{1,3}(\.\d+)?\s*%$/.test(s)){
-  const n=parseFloat(s)
-  if(n<=100)return n
+ if(i===0){
+  const m=s.match(marks)
+  if(m&&+m[1]<=100)return +m[1]
  }
- if(i===1 && /^(?:(?:INR|₹|Rs\.?)\s*)?(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d\d)+,\d{3})$/i.test(s)){
-  const n=Number(s.replace(/\D/g,''))
+ if(i===1){
+  const m=s.match(money)
+  if(!m)return
+  const zeros=({k:3,l:5,c:7})[m[3]?.[0]]??0
+  const fraction=m[2]||''
+  if(/[1-9]/.test(fraction.slice(zeros)))return
+  const n=Number(m[1].replaceAll(',','')+fraction.slice(0,zeros).padEnd(zeros,'0'))
   if(Number.isSafeInteger(n))return n
  }
- if(i===2){
-  const options=profile?['Missing','Available']:['Optional','Required']
-  return options.find(v=>v.toLowerCase()===s.toLowerCase())
- }
+ if(i===2)return Object.entries(profile?P.profileCert:P.cert).find(([,words])=>words.includes(s))?.[0]
  if(i===3){
-  const m=s.match(/^(\d{1,2}) ([a-z]{3}) (20\d\d)$/i)
+  const m=s.match(date)
   if(!m)return
-  const month=months.findIndex(a=>a.toLowerCase()===m[2].toLowerCase())
-  const date=Date.UTC(+m[3],month,+m[1])
-  if(month>=0&&+m[1]>0&&new Date(date).getUTCMonth()===month)return date
+  const name=m[2]||m[4]
+  const day=+(m[1]||m[5]||m[9]||m[10]),year=+(m[3]||m[6]||m[7]||m[12])
+  const month=name?1+P.months.findIndex(x=>[x,x.slice(0,3)].includes(name==='sept'?'sep':name)):+(m[8]||m[11])
+  if(m[10]&&day<=12&&day!==month)return
+  const time=Date.UTC(year,month-1,day)
+  if(month>=1&&month<=12&&day>0&&new Date(time).getUTCMonth()===month-1)return time
  }
 }
+
 export function extract(pages,profile=false){
- return (profile?profileLabels:labels).map((key,i)=>{
-  const evidence=[]
-  for(const {page,text} of pages)for(const line of text.split('\n')){
-   const quote=line.trim().replace(/\s+/g,' ')
-   const match=quote.match(new RegExp('^(?:\\d+[.)]?\\s+)?'+key+'\\s*:\\s*(.*)$','i'))
-   if(match)evidence.push({quote,page,value:parse(i,match[1],profile)})
+ const patterns=profile?profilePatterns:noticePatterns
+ const fields=patterns.map(()=>({evidence:[]}))
+ for(const {page,text} of pages){
+  const lines=text.split(/[\r\n;]+/).map(s=>s.trim().replace(/\s+/g,' ')).filter(Boolean)
+  for(const [n,line] of lines.entries()){
+   const clean=line.toLowerCase().replace(prefix,'')
+   if(clean.length>1000)continue
+   for(const [i,pattern] of patterns.entries()){
+    const head=clean.match(pattern)
+    if(!head)continue
+    let quote=line, raw=clean.slice(head[0].length).replace(separator,'')
+    const read=s=>parse(i,s.replace(/[.]$/,'').trim(),profile)
+    let value=read(raw)
+    if(value==null&&lines[n+1]&&lines[n+1].length<200){
+     const joined=read((raw+' '+lines[n+1].toLowerCase()).trim())
+     if(joined!=null){value=joined;quote+=' '+lines[n+1]}
+    }
+    const f=fields[i]
+    f.evidence.push({quote,page})
+    f.value=f.evidence.length===1?value:undefined
+    break
+   }
   }
-  return {evidence,value:evidence.length===1?evidence[0].value:undefined}
- })
+ }
+ return fields
 }
 export function format(i,v){
  if(v==null)return 'Review'
