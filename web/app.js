@@ -1,12 +1,20 @@
 import {getDocument} from 'pdfjs-dist'
 import * as worker from 'pdfjs-dist/build/pdf.worker.mjs'
-import {extract,compare,impact,format} from './rules.mjs'
+import {labels,extract,compare,impact,format} from './rules.mjs'
 globalThis.pdfjsWorker=worker
 const $=id=>document.getElementById(id)
 const files=[null,null,null],titles=['Original notice','Revised notice','Applicant record']
 const samples=SAMPLES.map((data,i)=>new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],['original.pdf','revised.pdf','profile.pdf'][i],{type:'application/pdf'}))
 const tabs=[...document.querySelectorAll('nav button')],fields=['marks','income','cert'].map($)
 let rules=[],loading=false
+const endpoint=document.querySelector('meta[name="compare-api"]').content
+if(endpoint){
+ const local=endpoint==='/compare'
+ document.querySelector('.privacy').textContent=local?'Local Python API':'Cloud comparison'
+ const note='Use fictional records only. Both notice texts go to the '+(local?'local Python':'cloud')+' API. Applicant details stay in this tab.'
+ document.querySelector('.hint').textContent=note
+ document.querySelector('#docs p').textContent=note+' Use English text PDFs up to 2 MB and 10 pages each.'
+}
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 function show(step){
  $('intro').hidden=step!==-1
@@ -98,7 +106,7 @@ async function load(entries,demo=false){
   for(const [i,file] of entries){idx=i;next[i]=await read(file,i)}
   files.splice(0,3,...next)
   invalidate(entries.some(([i])=>i===2))
-  if(demo)run()
+  if(demo)await run()
  }catch(e){$('alert').textContent=titles[idx]+': '+e.message+' No files were changed.';window.scrollTo(0,0)}
  finally{
   loading=false
@@ -114,11 +122,39 @@ function proof(field,name){
 function evidence(r){
  return '<div class="proof">'+proof(r.before,files[0].name)+proof(r.after,files[1].name)+'</div>'
 }
-function run(){
- if(new TextEncoder().encode(JSON.stringify({original:files[0].pages,revised:files[1].pages})).length>131072){
+async function run(){
+ const body=JSON.stringify({original:files[0].pages,revised:files[1].pages})
+ if(new TextEncoder().encode(body).length>131072){
   $('alert').textContent='Notice text exceeds 128 KiB. Choose shorter notices.';window.scrollTo(0,0);return
  }
- rules=compare(files[0].data,files[1].data)
+ if(endpoint){
+  $('busy').textContent='Comparing notices…'
+  $('alert').textContent=''
+  $('workspace').inert=document.querySelector('header').inert=true
+  try{
+   const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},
+    body,credentials:'omit',signal:AbortSignal.timeout(15000)})
+   if(!res.ok)throw Error()
+   const data=await res.json()
+   const keys=['minimum_marks','maximum_income','certificate','deadline']
+   const states={changed:'Changed',unchanged:'Unchanged',review:'Needs review'}
+   rules=keys.map((key,i)=>{
+    const r=data.rules.find(row=>row.key===key)
+    if(!Object.hasOwn(states,r.status)||!Number.isInteger(r.days))throw Error()
+    for(const field of [r.before,r.after]){
+     if(!Array.isArray(field.evidence)||field.evidence.some(e=>!Number.isInteger(e.page)||typeof e.quote!=='string'))throw Error()
+     if(field.value!==null&&!(i===2?['Optional','Required'].includes(field.value):Number.isFinite(field.value)))throw Error()
+    }
+    return {i,label:labels[i],before:r.before,after:r.after,state:states[r.status],days:r.days}
+   })
+  }catch{
+   $('alert').textContent='Comparison unavailable. Check the connection and select Compare notices to retry.'
+   window.scrollTo(0,0);return
+  }finally{
+   $('busy').textContent=''
+   $('workspace').inert=document.querySelector('header').inert=false
+  }
+ }else rules=compare(files[0].data,files[1].data)
  const n=rules.filter(r=>r.state==='Changed').length
  $('count').textContent=n+' confirmed change'+(n===1?'':'s')
  $('filenames').textContent=files[0].name+' → '+files[1].name

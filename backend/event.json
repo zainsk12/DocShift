@@ -1,0 +1,17 @@
+{
+  "rawPath": "/compare",
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/compare"
+    }
+  },
+  "body": "{\"original\": [{\"page\": 1, \"text\": \"01 Minimum marks: 60%\\nMaximum family income: INR 300000\\nBonafide certificate: Optional\\nApplication deadline: 30 Dec 2026\"}], \"revised\": [{\"page\": 1, \"text\": \"Minimum marks: 70%\\nMaximum family income: \\u20b92,50,000\\nBonafide certificate: Required\\nApplication deadline: 24 Dec 2026\"}]}",
+  "version": "2.0",
+  "routeKey": "$default",
+  "isBase64Encoded": false,
+  "headers": {
+    "content-type": "application/json",
+    "origin": "https://zainsk12.github.io"
+  }
+}

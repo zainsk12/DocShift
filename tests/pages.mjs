@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict'
+import {readFileSync,mkdtempSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {chromium} from 'playwright'
+import {preparePages} from '../pages.mjs'
+const dir=mkdtempSync('node_modules/pages-test-')
+const base='https://example.lambda-url.ap-south-1.on.aws/'
+assert.throws(()=>preparePages('https://example.org',dir))
+assert.equal(preparePages(base,dir),base+'compare')
+const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'})
+try{
+ const page=await browser.newPage()
+ page.setDefaultTimeout(6000)
+ const origin='https://zainsk12.github.io'
+ let calls=0
+ await page.route('**/*',async route=>{
+  const r=route.request(), u=new URL(r.url())
+  if(u.origin===origin && u.pathname.startsWith('/DocShift/')){
+   const file=u.pathname.slice(10)||'index.html'
+   if(['index.html','style.css','app.bundle.js'].includes(file))return route.fulfill({path:dir+'/'+file})
+  }
+  if(r.url()!==base+'compare'||r.method()!=='POST')return route.abort()
+  calls++
+  const event=JSON.parse(readFileSync('backend/event.json','utf8'))
+  event.body=r.postData()
+  assert.doesNotMatch(event.body,/68%|A17|240000/)
+  const output=execFileSync('python',['-X','utf8','-c','import json,sys;from backend.lambda_function import lambda_handler;print(json.dumps(lambda_handler(json.load(sys.stdin),None)))'],{input:JSON.stringify(event)})
+  const response=JSON.parse(output)
+  return route.fulfill({status:response.statusCode,body:response.body,headers:{...response.headers,'access-control-allow-origin':origin}})
+ })
+ await page.goto(origin+'/DocShift/')
+ assert.equal(await page.textContent('.privacy'),'Cloud comparison')
+ await page.click('.demo')
+ await page.click('#next')
+ assert.equal(calls,1)
+ assert.equal(await page.locator('.tag').first().textContent(),'New issue')
+ console.log('Simulated GitHub Pages path and Lambda Function URL passed')
+}finally{await browser.close()}

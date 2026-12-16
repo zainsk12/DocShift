@@ -4,13 +4,17 @@
 
 ## Run Phase 2 locally
 
-Use Node.js 24 and npm. From the repository root run `npm ci`, then `npm run build`. On Windows PowerShell use `npm.cmd` if script execution is restricted. Open `web/index.html` in current Chrome. The generated `web/app.bundle.js` includes PDF.js and the three fictional PDFs and is ignored by Git. Rebuild after changes to scripts or samples. For a static host, build first and publish the web directory.
+Use Node.js 24 and npm. From the repository root run `npm ci`, then `npm run build`. On Windows PowerShell use `npm.cmd` if script execution is restricted. Open `web/index.html` in current Chrome. The generated `web/app.bundle.js` includes PDF.js and the three fictional PDFs and is ignored by Git. Rebuild after changes to scripts or samples. For GitHub Pages run `npm run pages -- https://YOUR-ID.lambda-url.ap-south-1.on.aws/` with your real public Function URL. Publish the generated docs folder from main. Run `npm run test:pages` to simulate both hosts locally.
 
 Choose **Try the sample**, expand a change to inspect both pages, then choose **Check my impact**. Change 68 to 70 and mark the certificate available. Both new issues should clear. Print or save as PDF to include all evidence. Start over clears the tab. For uploads, open **Supported format & sample files**. Use one labelled field per line, dates like 24 Dec 2026 and fictional data only. The parser expects the exact labels shown, and an optional leading item number.
 
 Run `npm test` with Chrome installed to rebuild and run Playwright locally. Set BROWSER_CHANNEL to msedge for Edge. Tests cover extraction, uploads, threshold boundaries, profile edits, mobile widths, network isolation, identical notices, reversed notices and print generation.
 
-**Current implementation** All analysis runs in the browser. No AWS deployment, API requests or persistent storage. The JavaScript comparison in web/rules.mjs is the local implementation pending Phase 3. PDF text layout can alter recognition. Compare extracted values with the original documents.
+## Phase 3 local backend
+
+After the frontend build, run `python backend/local.py` from the root and open http://127.0.0.1:8765. Check for **Local Python API**. Directly opening web/index.html still runs offline. Both modes keep applicant details in the browser. Stop the server with Ctrl+C.
+
+Run `npm run test:api` with port 8765 free. Python 3.10+ needs no extra packages. Rebuild the Lambda archive with `python -m zipfile -c backend/docshift.zip backend/lambda_function.py`. See [manual AWS setup](backend/AWS.md). Cloud deployment is pending.
 
 ## Delivery calendar · IST
 
@@ -18,8 +22,8 @@ Run `npm test` with Chrome installed to rebuild and run Playwright locally. Set 
 |---|---|---|
 | 1 · Planning | 16 Dec | Scope, sample documents, local preview, API contract and test cases ready |
 | 2 · Frontend | 16–17 Dec | Responsive upload and sample paths, PDF text extraction with page numbers, editable profile, evidence and print report work against fixtures |
-| 3 · Backend then AWS | 18 Dec | Python rules pass locally, then deploy Lambda and API Gateway with AWS SAM and connect a staging site |
-| 4 · Testing and deployment | 19 Dec | Publish static site on Amplify, test production link signed out on phone and laptop, capture evidence, draft Builder Center article |
+| 3 · Backend then AWS | 18 Dec | Python rules pass locally, then deploy Lambda with a Function URL via the AWS console and connect a staging site |
+| 4 · Testing and deployment | 19 Dec | Publish static site on GitHub Pages, test production link signed out on phone and laptop, capture evidence, draft Builder Center article |
 | 5 · Submission | 20 Dec | Aim for 6 PM IST, ahead of the 11:59 PM IST deadline shown on Unstop. Publish and verify article, submit via official form, save receipt |
 
 ## Design and scope
@@ -34,7 +38,7 @@ Use navy headings, green for confirmed checks and amber for attention. Always pa
 
 ## Technical plan
 
-Use a static HTML/CSS/JS frontend with PDF.js for local text extraction. Keep files and applicant values in browser memory. Send only fictional notice text to the API. AWS Lambda handles rule extraction, normalization and version comparison. Run personal checks in the browser. No database or S3 uploads needed for this version. Add a local Python HTTP adapter so frontend integration can be tested before AWS.
+Use a static HTML/CSS/JS frontend with PDF.js for local text extraction. Keep files and applicant values in browser memory. Send only fictional notice text to the API. AWS Lambda handles rule extraction, normalization and version comparison. Run personal checks in the browser. No database or S3 uploads needed for this version. Use the local Python HTTP adapter so frontend integration can be tested before AWS.
 
 **POST /compare** accepts JSON with original and revised arrays of page objects. Example page and response row below. Return a rules array plus warnings. Limit combined UTF-8 request size to 128 KiB. Use 400 for malformed input and 413 for oversize requests. Unsupported fields produce review warnings.
 
@@ -42,10 +46,10 @@ Use a static HTML/CSS/JS frontend with PDF.js for local text extraction. Keep fi
 {"original":[{"page":1,"text":"Minimum marks: 60%"}],"revised":[{"page":1,"text":"Minimum marks: 70%"}]}
 ~~~
 ~~~json
-{"rules":[{"key":"minimum_marks","unit":"percent","status":"changed","before":{"value":60,"page":1,"quote":"Minimum marks: 60%"},"after":{"value":70,"page":1,"quote":"Minimum marks: 70%"}}],"warnings":["Income, certificate and deadline need review"]}
+{"rules":[{"key":"minimum_marks","unit":"percent","status":"changed","days":0,"before":{"value":60,"evidence":[{"page":1,"quote":"Minimum marks: 60%"}]},"after":{"value":70,"evidence":[{"page":1,"quote":"Minimum marks: 70%"}]}],"warnings":["Income, certificate and deadline need review"]}
 ~~~
 
-Before cloud deployment confirm AWS console access, plan, credit balance, expiry and applicable services. Builder ID alone is insufficient. Set a low budget alert, API throttling and a Lambda concurrency limit. Alerts do not cap charges. Restrict browser origins to the deployed site, omit request bodies from logs and keep credentials out of code. If cost coverage is unclear, continue local testing. After judging, remove unused resources and check billing.
+Before cloud deployment confirm AWS console access, plan, credit balance, expiry and applicable services. Builder ID alone is insufficient. Set a low budget alert and a Lambda concurrency limit. Alerts do not cap charges. Restrict browser origins to the deployed site, omit request bodies from logs and keep credentials out of code. If cost coverage is unclear, continue local testing. After judging, remove unused resources and check billing.
 
 ## Acceptance checklist
 
