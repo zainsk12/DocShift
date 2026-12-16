@@ -6,3 +6,4 @@ uploads/
 __pycache__/
 .venv/
 .aws-sam/
+web/app.bundle.js

@@ -1,0 +1,157 @@
+import {getDocument} from 'pdfjs-dist'
+import * as worker from 'pdfjs-dist/build/pdf.worker.mjs'
+import {extract,compare,impact,format} from './rules.mjs'
+globalThis.pdfjsWorker=worker
+const $=id=>document.getElementById(id)
+const files=[null,null,null],titles=['Original notice','Revised notice','Applicant record']
+const samples=SAMPLES.map((data,i)=>new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],['original.pdf','revised.pdf','profile.pdf'][i],{type:'application/pdf'}))
+const tabs=[...document.querySelectorAll('nav button')],fields=['marks','income','cert'].map($)
+let rules=[],loading=false
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+function show(step){
+ $('intro').hidden=step!==-1
+ $('workspace').hidden=step===-1
+ $('clear').hidden=step===-1&&!files.some(Boolean)
+ $('alert').textContent=''
+ tabs.forEach((b,i)=>{
+  $(['docs','changes','personal'][i]).hidden=i!==step
+  b.setAttribute('aria-current',i===step?'step':'false')
+  b.disabled=i>0&&!rules.length
+ })
+ const h=document.querySelector('section:not([hidden]) h1, #workspace:not([hidden]) section:not([hidden]) h2')
+ if(h){h.tabIndex=-1;h.focus({preventScroll:true})}
+ window.scrollTo(0,0)
+}
+tabs.forEach((b,i)=>b.onclick=()=>show(i))
+$('home').onclick=()=>show(-1)
+$('start').onclick=()=>show(0)
+$('clear').onclick=()=>location.reload()
+$('back').onclick=()=>show(1)
+$('next').onclick=()=>show(2)
+$('print').onclick=()=>window.print()
+$('restore').onclick=reset
+fields.forEach(f=>f.oninput=report)
+function reset(){
+ fields.forEach((f,i)=>f.value=files[2]?.data[i].value??'')
+ if(rules.length)report()
+}
+function slots(){
+ $('slots').innerHTML=titles.map((title,i)=>'<article class="slot"><small>0'+(i+1)+(i===2?' · OPTIONAL':' · REQUIRED')+'</small><h3>'+title+'</h3><input hidden type="file" accept=".pdf" id="file'+i+'"><button class="drop" aria-label="Choose '+title+'">'+(files[i]?'✓ '+esc(files[i].name)+'<br>Replace PDF':'<strong>↑</strong>Drop PDF or browse')+'</button>'+(files[i]?'<button class="remove">Remove</button>':'')+'</article>').join('')
+ document.querySelectorAll('.slot').forEach((card,i)=>{
+  const f=$('file'+i),drop=card.querySelector('.drop')
+  drop.onclick=()=>f.click()
+  f.onchange=()=>{if(f.files.length)load([[i,f.files[0]]]);f.value=''}
+  drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')}
+  drop.ondragleave=()=>drop.classList.remove('over')
+  drop.ondrop=e=>{
+   e.preventDefault();drop.classList.remove('over')
+   if(e.dataTransfer.files.length!==1){$('alert').textContent='Drop one PDF per slot.';return}
+   load([[i,e.dataTransfer.files[0]]])
+  }
+  if(files[i])card.querySelector('.remove').onclick=()=>{files[i]=null;invalidate(i===2)}
+ })
+ $('compare').disabled=!files[0]||!files[1]
+}
+function invalidate(profile){
+ rules=[]
+ if(profile)reset()
+ slots();show(0)
+}
+async function read(file,i){
+ if(!/\.pdf$/i.test(file.name)||!file.size||file.size>2000000)throw Error('Choose a nonempty PDF up to 2 MB.')
+ const bytes=new Uint8Array(await file.arrayBuffer())
+ if(!new TextDecoder().decode(bytes.slice(0,1024)).includes('%PDF-'))throw Error('This file is not a PDF.')
+ const task=getDocument({data:bytes,isEvalSupported:false,useSystemFonts:true})
+ try{
+  const doc=await task.promise
+  if(doc.numPages>10)throw Error('Split this file into 10 pages or fewer.')
+  const pages=[]
+  for(let page=1;page<=doc.numPages;page++){
+   const content=await (await doc.getPage(page)).getTextContent()
+   let text='',y
+   for(const item of content.items){
+    if(!item.str)continue
+    const top=item.transform[5]
+    if(y!=null&&Math.abs(y-top)>3)text+='\n'
+    text+=item.str+(item.hasEOL?'\n':' ')
+    y=top
+   }
+   if(!text.trim())throw Error('Page '+page+' has no readable text. Use a text PDF without scans or blank pages.')
+   pages.push({page,text})
+  }
+  return {name:file.name,pages,data:extract(pages,i===2)}
+ }catch(e){
+  if(e.name==='PasswordException')throw Error('Choose a PDF without password protection.')
+  if(e.name!=='Error')throw Error('Could not read this PDF. Export a fresh text PDF.')
+  throw e
+ }finally{await task.destroy()}
+}
+async function load(entries,demo=false){
+ if(loading)return
+ loading=true
+ $('busy').textContent='Reading PDF text…'
+ $('alert').textContent=''
+ $('workspace').inert=$('intro').inert=document.querySelector('header').inert=true
+ let idx
+ try{
+  const next=files.slice()
+  for(const [i,file] of entries){idx=i;next[i]=await read(file,i)}
+  files.splice(0,3,...next)
+  invalidate(entries.some(([i])=>i===2))
+  if(demo)run()
+ }catch(e){$('alert').textContent=titles[idx]+': '+e.message+' No files were changed.';window.scrollTo(0,0)}
+ finally{
+  loading=false
+  $('busy').textContent=''
+  $('workspace').inert=$('intro').inert=document.querySelector('header').inert=false
+ }
+}
+document.querySelectorAll('.demo').forEach(b=>b.onclick=()=>load([...samples.entries()],true))
+$('examples').innerHTML=samples.map((f,i)=>'<div><a download="'+f.name+'" href="'+URL.createObjectURL(f)+'">'+f.name+' ↓</a><pre></pre></div>').join('')
+function proof(field,name){
+ return '<div><b>'+esc(name)+'</b>'+ (field.evidence.map(e=>'<p>Page '+e.page+' · '+esc(e.quote)+'</p>').join('')||'<p>No matching field</p>')+'</div>'
+}
+function evidence(r){
+ return '<div class="proof">'+proof(r.before,files[0].name)+proof(r.after,files[1].name)+'</div>'
+}
+function run(){
+ if(new TextEncoder().encode(JSON.stringify({original:files[0].pages,revised:files[1].pages})).length>131072){
+  $('alert').textContent='Notice text exceeds 128 KiB. Choose shorter notices.';window.scrollTo(0,0);return
+ }
+ rules=compare(files[0].data,files[1].data)
+ const n=rules.filter(r=>r.state==='Changed').length
+ $('count').textContent=n+' confirmed change'+(n===1?'':'s')
+ $('filenames').textContent=files[0].name+' → '+files[1].name
+ $('sources').textContent=$('filenames').textContent+' · '+(files[2]?.name||'Manual profile')
+ $('rows').innerHTML=['Changed','Needs review','Unchanged'].map(state=>{
+  const group=rules.filter(r=>r.state===state)
+  return group.length?'<h3>'+state+' · '+group.length+'</h3>'+group.map(r=>'<details '+(state==='Needs review'?'open':'')+'><summary>'+r.label+'<span>'+format(r.i,r.before.value)+' → '+format(r.i,r.after.value)+'</span></summary>'+evidence(r)+'</details>').join(''):''
+ }).join('')
+ report();show(1)
+}
+$('compare').onclick=run
+function report(){
+ const values=fields.map((f,i)=>i===2?f.value||undefined:f.value&&f.validity.valid?f.valueAsNumber:undefined)
+ const statuses=[]
+ $('origin').textContent=files[2]?'Check extracted details before relying on them. Blank fields need manual review.':'Enter a fictional profile to check all three rules.'
+ $('results').innerHTML=rules.map(r=>{
+  const i=r.i,v=values[i],raw=files[2]?.data[i]
+  const [title,action]=impact(r,v)
+  statuses.push(title)
+  const source=raw?(v!==raw.value?'Manual override':'Applicant record'):'Manual entry'
+  const ok=['Still meets','Resolved','Unchanged'].includes(title)
+  return '<article class="result"><div class="bar"><h3>'+r.label+'</h3><b class="tag '+(ok?'green':'')+'">'+title+'</b></div><p>'+format(i,r.before.value)+' → '+format(i,r.after.value)+(i<3?' · Yours: '+format(i,v)+' ('+source+')':'')+'</p><b>'+action+'</b><details><summary>View evidence</summary>'+evidence(r)+(raw?proof(raw,files[2].name):'')+'</details></article>'
+ }).join('')
+ $('summary').textContent=['New issue','Existing issue','Needs review','Resolved'].map(s=>s+' · '+statuses.filter(t=>t===s).length).join('   /   ')
+}
+slots();show(-1)
+Promise.all(samples.map(async(f,i)=>{
+ const sample=await read(f,i)
+ document.querySelectorAll('#examples pre')[i].textContent=sample.data.map(d=>d.evidence[0]?.quote).join('\n')
+})).catch(()=>{$('alert').textContent='Sample preview unavailable. Reload to retry.'})
+let closed=[]
+window.addEventListener('beforeprint',()=>{
+ closed=[...document.querySelectorAll('#results details:not([open])')]
+ closed.forEach(d=>d.open=true)
+})
+window.addEventListener('afterprint',()=>closed.forEach(d=>d.open=false))

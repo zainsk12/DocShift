@@ -2,7 +2,15 @@
 
 **Goal** Help a student see which revised scholarship rules change their next action. Aim for a judge to find the new marks issue and its source in under a minute.
 
-Open [the local walkthrough](web/index.html) in a browser. No installation or account needed. Follow the three tabs, change 68 to 70 and tick the certificate box. Reset to repeat. The PDFs in samples are real text files with fictional content. Screen values are preset. Run the preview smoke test from this directory with `node tests/preview.cjs`.
+## Run Phase 2 locally
+
+Use Node.js 24 and npm. From the repository root run `npm ci`, then `npm run build`. On Windows PowerShell use `npm.cmd` if script execution is restricted. Open `web/index.html` in current Chrome. The generated `web/app.bundle.js` includes PDF.js and the three fictional PDFs and is ignored by Git. Rebuild after changes to scripts or samples. For a static host, build first and publish the web directory.
+
+Choose **Try the sample**, expand a change to inspect both pages, then choose **Check my impact**. Change 68 to 70 and mark the certificate available. Both new issues should clear. Print or save as PDF to include all evidence. Start over clears the tab. For uploads, open **Supported format & sample files**. Use one labelled field per line, dates like 24 Dec 2026 and fictional data only. The parser expects the exact labels shown, and an optional leading item number.
+
+Run `npm test` with Chrome installed to rebuild and run Playwright locally. Set BROWSER_CHANNEL to msedge for Edge. Tests cover extraction, uploads, threshold boundaries, profile edits, mobile widths, network isolation, identical notices, reversed notices and print generation.
+
+**Current implementation** All analysis runs in the browser. No AWS deployment, API requests or persistent storage. The JavaScript comparison in web/rules.mjs is the local implementation pending Phase 3. PDF text layout can alter recognition. Compare extracted values with the original documents.
 
 ## Delivery calendar · IST
 

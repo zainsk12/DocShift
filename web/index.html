@@ -1,27 +1,45 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DocShift | Design walkthrough</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f4f6f4;color:#132f38;font:16px/1.55 "Segoe UI",sans-serif}header{background:#102d39;color:white}header div,main{width:min(94%,990px);margin:auto}header div,nav,article{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header div{padding:19px 0}strong{font-size:22px;letter-spacing:-1px}strong span{color:#85e9c8}main{padding:36px 0}nav{justify-content:flex-start;border-bottom:1px solid #ccd7d4}button,a{font:inherit;cursor:pointer;color:#126756;font-weight:600}button{background:none;border:0;padding:13px 6px}button[aria-current=true]{box-shadow:inset 0 -3px #12856b}h1{font:normal clamp(32px,5vw,48px)/1.15 Georgia;margin:34px 0 12px}p{color:#50666d;margin:6px 0 22px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(223px,1fr));gap:14px}article,details,.panel{background:white;border:1px solid #d9e2df;border-radius:14px;padding:22px;margin:10px 0}.panel b{display:block;margin:14px 0 28px;font-size:20px}small{letter-spacing:1.4px;font-weight:600}.cta{background:#126756;color:white;border-radius:9px;margin-top:20px;padding:13px 22px}summary{cursor:pointer;font-weight:600}details p{margin:14px 0}em{font-style:normal;background:#fce7db;color:#923e20;padding:4px 10px;border-radius:6px}.ok{background:#def4e9;color:#155c47}footer{margin-top:32px;color:#526469;font-size:14px}input{width:82px;padding:7px;font:inherit}label{display:inline-block;margin:5px 18px 10px 0}
-</style>
-<header><div><strong>◫ Doc<span>Shift</span></strong><small>DESIGN PREVIEW &nbsp; / &nbsp; FICTIONAL DATA</small></div></header>
-<main><nav><button onclick="show(0)">01 &nbsp; Documents</button><button onclick="show(1)">02 &nbsp; Changes</button><button onclick="show(2)">03 &nbsp; My impact</button></nav>
-<section><h1>What changed for me?</h1><p>Explore a revision to the Northbank Student Grant. Open the sample PDFs or follow the walkthrough.</p><div class="grid" id="cards"></div><button class="cta" onclick="show(1)">Compare sample notices →</button></section>
-<section hidden><h1>Four requirements changed</h1><p>Northbank Student Grant &nbsp; / &nbsp; Version 01 → Version 02</p><div id="diff"></div><button class="cta" onclick="show(2)">Check my application →</button></section>
-<section hidden><h1>How the revision affects you</h1><p>Applicant A17 · Try changing your marks or adding the certificate to see which actions remain.</p>
-<label>Marks (%) <input id="marks" type="number" min="0" max="100" value="68" step="any"></label><label><input style="width:auto" type="checkbox" id="cert"> Certificate available</label><button onclick="resetDemo()">Reset sample</button>
-<div aria-live="polite" id="result"></div><button class="cta" onclick="window.print()">Print or save as PDF</button></section>
-<footer>This preview uses preset values. It does not analyze files or determine official eligibility. Changes stay in this tab.</footer></main>
-<script>
-function el(id){return document.getElementById(id)}
-function show(i){document.querySelectorAll('section').forEach((s,j)=>s.hidden=i!==j);document.querySelectorAll('nav button').forEach((b,j)=>b.setAttribute('aria-current',i===j));window.scrollTo(0,0)}
-el('cards').innerHTML=['original','revised','profile'].map((n,i)=>'<div class="panel"><small>0'+(i+1)+' / PDF</small><b>'+['Original notice','Revised notice','Applicant record'][i]+'</b><a target="_blank" href="../samples/'+n+'.pdf">Open '+n+'.pdf ↗</a></div>').join('')
-const rows=[['Minimum marks','60%','70%'],['Maximum family income','₹3,00,000','₹2,50,000'],['Bonafide certificate','Optional','Required'],['Application deadline','30 Dec','24 Dec']]
-el('diff').innerHTML=rows.map(([k,a,b],i)=>'<article><b>'+k+'</b><span>'+a+' &nbsp; → &nbsp; <b>'+b+'</b></span><small>PAGE 1 / 0'+(i+1)+'</small></article>').join('')
-function update(){
-let n=el('marks').valueAsNumber,c=el('cert').checked
-let valid=n>=0&&n<=100
-let actions=[[valid?n>=70?'Meets threshold':n>=60?'New issue':'Below both thresholds':'Review',valid?'Your marks are '+n+'%. '+(n>=70?'You meet both thresholds.':'Review the revised minimum and any exceptions.'):'Enter marks from 0 to 100.'],['Within limit','₹2,40,000 is still within the revised limit by ₹10,000.'],[c?'Available':'New issue',c?'Include the certificate with your submission.':'Request a bonafide certificate from your college.'],['Plan ahead','Submit by 24 December 2026, six days earlier.']]
-el('result').innerHTML=actions.map(([s,t],i)=>'<details open><summary>'+rows[i][0]+' &nbsp; <em class="'+([0,1,2].includes(i)&&[valid&&n>=70,true,c][i]?'ok':'')+'">'+s+'</em></summary><p>'+t+'</p><a target="_blank" href="../samples/revised.pdf#page=1">Revised notice · page 1 · item 0'+(i+1)+'</a></details>').join('')
-}
-function resetDemo(){el('marks').value=68;el('cert').checked=false;update()}
-el('marks').oninput=el('cert').onchange=update;show(0);update()
-</script></html>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DocShift · Scholarship notice comparison</title>
+<link rel="stylesheet" href="style.css"><script defer src="app.bundle.js"></script>
+</head><body>
+<header><div class="wrap bar">
+<button id="home" aria-label="DocShift home"><svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true"><path fill="#13977e" d="M1 7h19v26H1z"/><path fill="#103440" stroke="#fafaf7" stroke-width="2" d="M10 1h15l8 8v21H10z"/><path fill="none" stroke="#97f2c7" stroke-width="2" d="M15 13h12m-12 5h12m-12 5h7"/></svg>DocShift</button>
+<div class="privacy"><span>●</span> Local processing</div>
+<button id="clear" hidden>Start over</button></div></header>
+<main class="wrap">
+<div id="alert" role="alert"></div><div id="busy" role="status"></div>
+<section id="intro">
+<div class="hero">
+<div><div class="eyebrow">SCHOLARSHIP NOTICE CHECKER</div>
+<h1>What changed<br> <em>for you?</em></h1>
+<p class="lead">Compare two scholarship notices and see which new requirements affect your application.</p>
+<div class="actions"><button class="primary" id="start">Compare PDFs <span>→</span></button><button class="outline demo">Try the sample</button></div>
+<p class="hint">Use fictional data only. Files stay in this tab.</p></div>
+<div class="art" aria-hidden="true"><div class="sheet old"><small>01 &nbsp; ORIGINAL</small><h3>Student Grant</h3><i></i><i></i><i></i><i></i></div>
+<div class="sheet revised"><small>02 &nbsp; REVISED</small><h3>Student Grant</h3><i></i><i></i><b>Minimum marks</b><div class="delta"><del>60%</del> → <strong>70%</strong></div><i></i><i></i></div>
+<div class="flag"><b>↗</b><div>New requirement<br><small>Your marks · 68%</small></div></div></div>
+</div>
+<div class="steps"><article><small>01 / DOCUMENTS</small><h3>Add both versions</h3>Choose the original and revised PDFs.</article><article><small>02 / CHANGES</small><h3>Trace each change</h3>Check the exact wording and page number.</article><article><small>03 / IMPACT</small><h3>Make an action list</h3>Enter your details and save a report.</article></div>
+</section>
+<div id="workspace" hidden>
+<nav><button>01 &nbsp; Documents</button><button>02 &nbsp; Changes</button><button>03 &nbsp; My impact</button></nav>
+<section id="docs"><h2>Choose your documents</h2><p>Use fictional records only. Choose English, text-based PDFs up to 2 MB and 10 pages each.</p>
+<div class="grid" id="slots"></div>
+<details><summary>Supported format & sample files</summary>
+<p>Use one labelled field per line, as shown below. Scans, passwords and arbitrary layouts are unsupported. Download the examples to try your own upload.</p><div id="examples" class="grid"></div></details>
+<div class="actions"><button class="primary" id="compare" disabled>Compare notices →</button><button class="outline demo">Load sample PDFs</button></div></section>
+<section id="changes" hidden><h2 id="count"></h2><p id="filenames"></p><div id="rows"></div><button class="primary" id="next">Check my impact →</button></section>
+<section id="personal" hidden><h2>My application report</h2><p id="sources"></p>
+<div class="panel"><h3>Applicant details</h3><p id="origin"></p><div class="grid">
+<label>Academic marks (%)<input type="number" min="0" max="100" step="any" id="marks" placeholder="e.g. 68"></label>
+<label>Family income (₹)<input type="number" min="0" max="9007199254740991" step="1" id="income" placeholder="e.g. 240000"></label>
+<label>Bonafide certificate<select id="cert"><option value="">Unknown</option><option>Available</option><option>Missing</option></select></label>
+</div><button id="restore">Reset applicant details</button></div>
+<p id="summary" role="status"></p><div id="results"></div>
+<p>Check the official notice for exceptions and other requirements. This report covers four fields and does not confirm eligibility.</p>
+<div class="actions"><button class="primary" id="print">Print / Save as PDF</button><button class="outline" id="back">Review changes</button></div>
+</section></div>
+<footer>DocShift &nbsp; / &nbsp; AWS Winter League 2026 <span>English text PDFs · Four supported fields</span></footer>
+</main></body></html>

@@ -1,19 +1,53 @@
-const fs=require('node:fs'), assert=require('node:assert/strict'),vm=require('node:vm')
-const html=fs.readFileSync('web/index.html','utf8')
-const nodes={marks:{valueAsNumber:68},cert:{checked:false}}
-const document={getElementById:id=>nodes[id]??={},querySelectorAll:()=>[]}
-vm.runInNewContext(html.split('<script>')[1].split('</script>')[0],{document,window:{scrollTo(){}}})
-const result=()=>nodes.result.innerHTML
-assert.equal(result().match(/New issue/g).length,2)
-nodes.marks.valueAsNumber=70
-nodes.cert.checked=true
-nodes.marks.oninput()
-assert.match(result(),/Meets threshold/)
-assert.doesNotMatch(result(),/New issue/)
-nodes.marks.valueAsNumber=59
-nodes.marks.oninput()
-assert.match(result(),/Below both thresholds/)
-nodes.marks.valueAsNumber=NaN
-nodes.marks.oninput()
-assert.match(result(),/Enter marks/)
-console.log('4 preview scenarios passed')
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const {pathToFileURL}=require('node:url')
+;(async()=>{
+ const {extract,impact,compare}=await import('../web/rules.mjs')
+ const parse=text=>extract([{page:2,text}])
+ assert.equal(parse('Minimum marks: 60%\nMinimum marks: 65%')[0].value,undefined)
+ assert.equal(parse('Application deadline: 31 Feb 2026')[3].value,undefined)
+ assert.equal(parse('Maximum family income: INR 2,50,000')[1].value,250000)
+ const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'})
+ try{
+ const p=await browser.newPage()
+ p.setDefaultTimeout(5000)
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push(r.url())})
+ const click=s=>p.locator(s).first().click()
+ const check=async()=>assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ const tags=()=>p.locator('.tag').allTextContents()
+ await p.goto(pathToFileURL('web/index.html').href)
+ await check()
+ if(process.env.SNAP)await p.screenshot({path:'node_modules/landing.png'})
+ await click('.demo')
+ await p.waitForSelector('#changes:visible')
+ assert.equal(await p.textContent('#count'),'4 confirmed changes')
+ await click('#next')
+ assert.deepEqual(await tags(),['New issue','Still meets','New issue','Date changed'])
+ assert.match(await p.textContent('#results'),/6 days earlier/)
+ await p.fill('#marks','70');await p.fill('#income','250000');await p.selectOption('#cert','Available')
+ assert.deepEqual((await tags()).slice(0,3),Array(3).fill('Still meets'))
+ await p.fill('#marks','59');await p.fill('#income','250001')
+ assert.deepEqual((await tags()).slice(0,2),['Existing issue','New issue'])
+ await click('#restore')
+ await p.pdf({path:'node_modules/report.pdf',format:'A4'})
+ await p.setViewportSize({width:360,height:740})
+ await check();await click('#back');await check();await click('nav button');await check()
+ await click('#clear');await check();await click('#start')
+ const upload=async(i,name)=>{
+ await p.setInputFiles('#file'+i,'samples/'+name+'.pdf')
+ await p.waitForFunction(([i,name])=>document.querySelectorAll('.drop')[i].innerText.includes(name+'.pdf'),[i,name])
+ }
+ await p.setInputFiles('#file0',{name:'oversize.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(2000001)})
+ await p.waitForSelector('#alert:not(:empty)')
+ await upload(0,'revised');await upload(1,'revised')
+ await click('#compare');assert.match(await p.textContent('#count'),/^0 /)
+ await click('#next');assert.equal((await tags())[0],'Needs review')
+ await click('nav button');await upload(1,'original');await upload(2,'profile')
+ await click('#compare');await click('#next')
+ assert.deepEqual(await tags(),['Resolved','Still meets','Resolved','Date changed'])
+ assert.deepEqual(errors,[])
+ console.log('Passed PDF extraction, comparison, edits, print generation, mobile widths, file validation, reverse and identical notices, offline checks')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})
