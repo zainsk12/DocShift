@@ -1,7 +1,9 @@
 {
   "dependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
     "fflate": "^0.8.4",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
@@ -15,6 +17,8 @@
     "test:pages": "node build.mjs && node tests/pages.mjs",
     "package:lambda": "python -m zipfile -c backend/docshift.zip backend/lambda_function.py backend/patterns.json",
     "test:recognition": "node build.mjs && npm run package:lambda && node tests/recognition.cjs",
-    "test:comparison": "node build.mjs && node tests/comparison.cjs"
+    "test:comparison": "node build.mjs && node tests/comparison.cjs",
+    "test:planner": "node build.mjs && node tests/planner.cjs",
+    "test:ocr": "node build.mjs && node tests/ocr.cjs"
   }
 }

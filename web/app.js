@@ -1,3 +1,5 @@
+import {scanner,review} from './ocr.js'
+import {applicationTools,profileValues} from './planner.mjs'
 import {createComparison} from './comparison.mjs'
 import {readText} from './documents.js'
 import {getDocument} from 'pdfjs-dist'
@@ -15,10 +17,11 @@ if(endpoint){
  document.querySelector('.privacy').textContent=local?'Local Python API':'Cloud comparison'
  const note='Use fictional records only. Both notice texts go to the '+(local?'local Python':'cloud')+' API. Applicant details stay in this tab.'
  document.querySelector('.hint').textContent=note
- document.querySelector('#docs p').textContent=note+' Use English PDF, DOCX or TXT files up to 2 MB each. PDFs can have up to 10 pages.'
+ $('upload-privacy').textContent=note
 }
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const comparison=createComparison()
+const tools=applicationTools()
 function show(step){
  $('intro').hidden=step!==-1
  $('workspace').hidden=step===-1
@@ -72,8 +75,14 @@ $('swap').onclick=()=>{
  invalidate(false)
  $('swap').focus()
 }
+function editScan(i){
+ review(files[i],i,updated=>{
+  files[i]=updated
+  invalidate(i===2)
+ })
+}
 function slots(){
- $('slots').innerHTML=titles.map((title,i)=>'<article class="slot"><small>0'+(i+1)+(i===2?' · OPTIONAL':' · REQUIRED')+'</small><h3>'+title+'</h3><input hidden type="file" accept=".pdf,.docx,.txt" id="file'+i+'"><button class="drop" aria-label="Choose '+title+'">'+(files[i]?'✓ '+esc(files[i].name)+'<br>Replace file':'<strong>↑</strong>Drop file or browse')+'</button>'+(files[i]?'<button class="remove">Remove</button>':'')+'</article>').join('')
+ $('slots').innerHTML=titles.map((title,i)=>'<article class="slot"><small>0'+(i+1)+(i===2?' · OPTIONAL':' · REQUIRED')+'</small><h3>'+title+'</h3><input hidden type="file" accept=".pdf,.docx,.txt,.jpg,.jpeg,.png,.webp" id="file'+i+'"><button class="drop" aria-label="Choose '+title+'">'+(files[i]?'✓ '+esc(files[i].name)+'<br>Replace file':'<strong>↑</strong>Drop file or browse')+'</button>'+(files[i]?'<button class="remove">Remove</button>':'')+'</article>').join('')
  document.querySelectorAll('.slot').forEach((card,i)=>{
   const f=$('file'+i),drop=card.querySelector('.drop')
   drop.onclick=()=>f.click()
@@ -85,20 +94,47 @@ function slots(){
    if(e.dataTransfer.files.length!==1){$('alert').textContent='Drop one file per slot.';return}
    load([[i,e.dataTransfer.files[0]]])
   }
-  if(files[i])drop.after(coverage(files[i],i))
+  const doc=files[i]
+  if(doc){
+   drop.after(coverage(doc,i))
+   const control=(text,fn)=>{
+    const button=document.createElement('button')
+    button.className='scan-option'
+    button.textContent=text
+    button.onclick=fn
+    card.querySelector('.remove').before(button)
+   }
+   if(doc.scans?.length)control(doc.verified?'Edit reviewed text':'Review OCR to continue',()=>editScan(i))
+   if(doc.pdf&&doc.scans.length<doc.pages.length)control('Scan as images',()=>load([[i,doc.pdf]],false,true))
+  }
   if(files[i])card.querySelector('.remove').onclick=()=>{files[i]=null;invalidate(i===2)}
  })
- $('swap').disabled=$('compare').disabled=!files[0]||!files[1]
+ $('swap').disabled=!files[0]||!files[1]
+ $('compare').disabled=$('swap').disabled||files.some(f=>f?.verified===false)
 }
 function invalidate(profile){
  rules=[]
  comparison.clear()
+ tools.clear()
  if(profile)reset()
  slots();show(0)
 }
-async function read(file,i){
+async function read(file,i,force=false){
+ const session=scanner()
+ try{return await decodeFile(file,i,force,session)}
+ finally{session.stop()}
+}
+async function decodeFile(file,i,force,session){
  const ext=file.name.split('.').pop().toLowerCase()
- if(!['pdf','docx','txt'].includes(ext)||!file.size||file.size>2000000)throw Error('Choose a nonempty PDF, DOCX or TXT up to 2 MB.')
+ const photo=['jpg','jpeg','png','webp'].includes(ext)
+ const max=photo||ext==='pdf'?12:2
+ if((!photo&&!['pdf','docx','txt'].includes(ext))||!file.size||file.size>max*1000000)
+  throw Error('Choose a supported, nonempty file up to '+max+' MB.')
+ if(photo){
+  const scan=await session.photo(file)
+  const pages=[{page:1,text:scan.text}]
+  return {name:file.name,pages,data:extract(pages,i===2),scans:[scan],verified:false}
+ }
  const bytes=new Uint8Array(await file.arrayBuffer())
  if(ext!=='pdf'){
   const pages=readText(bytes,ext)
@@ -109,9 +145,12 @@ async function read(file,i){
  try{
   const doc=await task.promise
   if(doc.numPages>10)throw Error('Split this file into 10 pages or fewer.')
-  const pages=[]
+  const pages=[],scans=[]
   for(let page=1;page<=doc.numPages;page++){
-   const content=await (await doc.getPage(page)).getTextContent()
+   const source=await doc.getPage(page)
+   let content
+   try{content=force?{items:[]}:await source.getTextContent()}
+   catch{content={items:[]}}
    let text='',y
    for(const item of content.items){
     if(!item.str)continue
@@ -120,17 +159,22 @@ async function read(file,i){
     text+=item.str+(item.hasEOL?'\n':' ')
     y=top
    }
-   if(!text.trim())throw Error('Page '+page+' has no readable text. Use a text PDF without scans or blank pages.')
+   if(!text.trim()){
+    const scan=await session.pdf(source,page,doc.numPages)
+    scans.push(scan)
+    text=scan.text
+   }
    pages.push({page,text})
+   source.cleanup()
   }
-  return {name:file.name,pages,data:extract(pages,i===2)}
+  return {name:file.name,pages,data:extract(pages,i===2),pdf:file,scans,verified:!scans.length}
  }catch(e){
   if(e.name==='PasswordException')throw Error('Choose a PDF without password protection.')
   if(e.name!=='Error')throw Error('Could not read this PDF. Export a fresh text PDF.')
   throw e
  }finally{await task.destroy()}
 }
-async function load(entries,demo=false){
+async function load(entries,demo=false,force=false){
  if(loading)return
  loading=true
  $('busy').textContent='Reading document text…'
@@ -139,10 +183,11 @@ async function load(entries,demo=false){
  let idx
  try{
   const next=files.slice()
-  for(const [i,file] of entries){idx=i;next[i]=await read(file,i)}
+  for(const [i,file] of entries){idx=i;next[i]=await read(file,i,force)}
   files.splice(0,3,...next)
   invalidate(entries.some(([i])=>i===2))
   if(demo)await run()
+  else if(files[idx].verified===false)editScan(idx)
  }catch(e){$('alert').textContent=titles[idx]+': '+e.message+' No files were changed.';window.scrollTo(0,0)}
  finally{
   loading=false
@@ -191,8 +236,10 @@ async function run(){
    $('workspace').inert=document.querySelector('header').inert=false
   }
  }else rules=compare(files[0].data,files[1].data)
- $('sources').textContent=files[0].name+' → '+files[1].name+' · '+(files[2]?.name||'Manual profile')
+ const caption=f=>f.name+(f.scans?.length?(f.scans.some(s=>s.text!==s.original)?' (edited OCR)':' (reviewed OCR)'):'')
+ $('sources').textContent=caption(files[0])+' → '+caption(files[1])+' · '+(files[2]?caption(files[2]):'Manual profile')
  comparison.load(rules,files.slice(0,2))
+ tools.load(rules,files)
  const deadline=rules[3].after.value
  $('calendar').hidden=!Number.isInteger(deadline)||!Number.isFinite(new Date(deadline).getTime())
  report();show(1)
@@ -215,7 +262,8 @@ $('calendar').onclick=()=>{
 }
 $('compare').onclick=run
 function report(){
- const values=fields.map((f,i)=>i===2?f.value||undefined:f.value&&f.validity.valid?f.valueAsNumber:undefined)
+ const values=profileValues(fields)
+ tools.update(values)
  comparison.update(values)
  const statuses=[]
  $('origin').textContent=files[2]?'Check extracted details before relying on them. Blank fields need manual review.':'Enter a fictional profile to check all three rules.'

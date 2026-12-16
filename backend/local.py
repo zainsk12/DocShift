@@ -19,7 +19,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
         assets = {"/": "text/html", "/index.html": "text/html",
-                  "/style.css": "text/css", "/app.bundle.js": "text/javascript"}
+                  "/style.css": "text/css", "/app.bundle.js": "text/javascript",
+                  "/ocr.bundle.js": "text/javascript"}
         if path not in assets:
             return self.send_error(404)
         data = (WEB / (path[1:] or "index.html")).read_bytes()

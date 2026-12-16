@@ -44,7 +44,7 @@ const {pathToFileURL}=require('node:url')
  await p.setInputFiles('#file'+i,'samples/'+name+'.pdf')
  await p.waitForFunction(([i,name])=>document.querySelectorAll('.drop')[i].innerText.includes(name+'.pdf'),[i,name])
  }
- await p.setInputFiles('#file0',{name:'oversize.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(2000001)})
+ await p.setInputFiles('#file0',{name:'oversize.txt',mimeType:'text/plain',buffer:Buffer.alloc(2000001)})
  await p.waitForSelector('#alert:not(:empty)')
  await upload(0,'revised');await upload(1,'revised')
  await click('#compare');assert.match(await p.textContent('#count'),/^0 /)

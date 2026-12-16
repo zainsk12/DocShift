@@ -4,6 +4,8 @@ The app runs offline unless you explicitly build a connected site. Use fictional
 
 ## 1. Create a private function
 
+Run `npm run package:lambda` from the repository root to generate `backend/docshift.zip`.
+
 1. Keep the free plan. Review the Console Home credit indicator. Skip any paid upgrade. An optional budget alert does not limit usage.
 2. Choose Asia Pacific (Mumbai) and open Lambda → Functions → Create function.
 3. Select Author from scratch, name docshift-compare, Python 3.13, x86_64. Keep the default new execution role with basic logging permissions. Leave Function URL, VPC and additional integrations off. Create function.
@@ -21,7 +23,7 @@ The app runs offline unless you explicitly build a connected site. Use fictional
 
 ## 3. Prepare GitHub Pages
 
-1. Give the coding assistant the public base URL only. The build command is npm run pages -- https://YOUR-ID.lambda-url.ap-south-1.on.aws/ and generates docs/ with the comparison endpoint. It does not deploy. Run npm run test:pages for a local simulation.
+1. Replace the example URL in `npm run pages -- https://YOUR-ID.lambda-url.ap-south-1.on.aws/` with your public Function URL. This generates `docs/` with the comparison endpoint. Run `npm run test:pages` for a local simulation before publishing.
 2. Once the generated docs/ files are committed and pushed, open GitHub repository Settings → Pages → Deploy from a branch → main → /docs → Save. GitHub Free requires a public repository.
 3. Visit https://zainsk12.github.io/DocShift/ signed out. Confirm Cloud comparison. Try the sample and check four changes and two new issues. Only the two notice texts and page numbers should appear in the request.
 4. Monitor invocations and remaining credits. After judging, delete the public Function URL and review remaining permissions, logs and resources.

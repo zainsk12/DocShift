@@ -11,6 +11,27 @@
 <button id="clear" hidden>Start over</button></div></header>
 <main class="wrap">
 <div id="alert" role="alert"></div><div id="busy" role="status"></div>
+<button id="cancel-scan" hidden>Cancel recognition</button>
+<dialog id="scan-review" aria-labelledby="scan-title">
+ <div class="bar"><h3 id="scan-title">Review scanned text</h3><button id="scan-close">Cancel ×</button></div>
+ <p id="scan-file"></p>
+ <div class="bar scan-toolbar">
+  <label>Page <select id="scan-page"></select></label>
+  <button id="scan-zoom" aria-pressed="false">Zoom in</button>
+  <button id="scan-rotate">Rotate 90° and reread</button>
+ </div>
+ <div class="scan-columns">
+  <div id="scan-frame" tabindex="0" aria-label="Source image"><img id="scan-image" alt="Page being transcribed"></div>
+  <div class="transcript"><label for="scan-text">Recognized text</label>
+   <p id="scan-confidence"></p>
+   <textarea id="scan-text" spellcheck="false" maxlength="131072" placeholder="Type the text here if the scan is unclear."></textarea>
+   <div id="scan-fields" role="status"></div>
+  </div>
+ </div>
+ <p class="hint">Check dates, percentages, amounts and any exceptions on every page. Your corrections become the evidence used for comparison.</p>
+ <div id="scan-error" role="alert"></div>
+ <div class="bar"><button id="scan-undo">Restore recognized text</button><button class="primary" id="scan-save">Confirm text</button></div>
+</dialog>
 <section id="intro">
 <div class="hero">
 <div><div class="eyebrow">SCHOLARSHIP NOTICE CHECKER</div>
@@ -26,10 +47,10 @@
 </section>
 <div id="workspace" hidden>
 <nav><button>01 &nbsp; Documents</button><button>02 &nbsp; Changes</button><button>03 &nbsp; My impact</button></nav>
-<section id="docs"><h2>Choose your documents</h2><p>Use fictional records only. Choose English PDF, DOCX or TXT files up to 2 MB each. Text PDFs can have up to 10 pages.</p>
+<section id="docs"><h2>Choose your documents</h2><p><span id="upload-privacy">Use fictional records only.</span> Choose English documents or photos. PDF, JPG, PNG and WebP up to 12 MB. DOCX and TXT up to 2 MB. PDFs up to 10 pages.</p>
 <div class="grid" id="slots"></div>
 <details><summary>Supported format & sample files</summary>
-<p>Use one requirement per line or a simple two-column table. Try “Minimum percentage – 70%”, “Family income limit: ₹2.5 lakh” or “Apply by 24 December 2026”. Use month names or YYYY-MM-DD for clarity. Use UTF-8 for TXT. Scans and password-protected files are unsupported. Download the examples to try your own upload.</p><div id="examples" class="grid"></div></details>
+<p>Use one requirement per line or a simple two-column table. Try “Minimum percentage – 70%”, “Family income limit: ₹2.5 lakh” or “Apply by 24 December 2026”. Use month names or YYYY-MM-DD for clarity. Use UTF-8 for TXT. For printed English, use clear, evenly lit photos. OCR runs on this device. Use “Scan as images” to reread a PDF with a poor text layer. Handwriting and password-protected documents are unsupported. Download the examples to try your own upload.</p><div id="examples" class="grid"></div></details>
 <div class="actions"><button class="primary" id="compare" disabled>Compare notices →</button><button class="outline" id="swap" disabled>⇄ Swap notices</button><button class="outline demo">Load sample PDFs</button></div></section>
 <section id="changes" hidden>
 <div class="bar compare-heading">
@@ -56,7 +77,13 @@
 <p id="reader-note"></p>
 </dialog>
 </section>
-<section id="personal" hidden><h2>My application report</h2><p id="sources"></p>
+<section id="personal" hidden><h2 id="impact-title">My application report</h2><p id="sources"></p>
+<div id="views" role="group" aria-label="Application tools">
+<button aria-controls="report-view" aria-pressed="true">Report</button>
+<button aria-controls="checklist" aria-pressed="false">Checklist <span id="task-count"></span></button>
+<button aria-controls="simulator" aria-pressed="false">Simulator</button>
+</div>
+<div id="report-view">
 <div class="panel"><h3>Applicant details</h3><p id="origin"></p><div class="grid">
 <label>Academic marks (%)<input type="number" min="0" max="100" step="any" id="marks" placeholder="e.g. 68"></label>
 <label>Family income (₹)<input type="number" min="0" max="9007199254740991" step="1" id="income" placeholder="e.g. 240000"></label>
@@ -65,6 +92,53 @@
 <p id="summary" role="status"></p><div id="results"></div>
 <p>Check the official notice for exceptions and other requirements. This report covers four fields and does not confirm eligibility.</p>
 <div class="actions"><button class="primary" id="print">Print / Save as PDF</button><button class="outline" id="calendar" hidden>Download deadline (.ics)</button><button class="outline" id="back">Review changes</button></div>
+</div>
+<div id="checklist" hidden>
+<div class="plan-layout">
+<aside class="plan-box">
+<small>YOUR PROGRESS</small>
+<div id="progress-label" role="status"></div>
+<progress id="progress" aria-label="Completed tasks"></progress>
+<p id="plan-notice"></p>
+<p class="plan-caveat">Checking a task records your work. It does not verify eligibility or submit an application.</p>
+</aside>
+<div class="task-list" id="tasks"></div>
+</div>
+<div class="plan-controls">
+<label><input id="remember" type="checkbox" autocomplete="off"> Remember progress on this device</label>
+<p id="storage-note" class="hint" role="status"></p>
+<div class="actions">
+<button class="primary" id="print-plan">Print / Save checklist</button>
+<button class="outline" id="reset-plan">Clear ticks</button>
+<button id="forget">Delete all saved progress</button>
+</div></div>
+</div>
+<div id="simulator" hidden>
+<div class="bar sim-heading"><p>Try different values against the revised rules. Your report and checklist stay unchanged.</p>
+<button class="outline" id="sim-reset">Reset to my profile</button></div>
+<div id="scenario-summary" role="status"></div>
+<div id="sim-grid">
+<div class="sim-controls">
+<small>WHAT IF?</small>
+<div class="variable">
+<label for="test-marks">Academic marks (%)</label>
+<input type="number" min="0" max="100" step="any" id="test-marks" placeholder="Enter marks">
+<div class="scale"><input type="range" min="0" max="100" step="0.01" id="marks-range" aria-label="Adjust hypothetical marks"><i></i></div>
+<div class="scale-key" id="marks-limit"></div>
+</div>
+<div class="variable">
+<label for="test-income">Family income (₹)</label>
+<input type="number" min="0" max="9007199254740991" step="1" id="test-income" placeholder="Enter annual income">
+<div class="scale"><input type="range" min="0" step="1" id="income-range" aria-label="Adjust hypothetical income"><i></i></div>
+<div class="scale-key" id="income-limit"></div>
+</div>
+<label for="test-cert">Bonafide certificate</label>
+<select id="test-cert"><option value="">Unknown</option><option>Available</option><option>Missing</option></select>
+</div>
+<div id="scenarios"></div>
+</div>
+<p class="hint">The three checks cover marks, income and certificate status. The deadline stays fixed. Verify any exceptions in the official notice.</p>
+</div>
 </section></div>
-<footer>DocShift &nbsp; / &nbsp; AWS Winter League 2026 <span>PDF · DOCX · TXT · Four supported fields</span></footer>
+<footer>DocShift &nbsp; / &nbsp; AWS Winter League 2026 <span>PDF · DOCX · TXT · JPG · PNG · WebP</span></footer>
 </main></body></html>

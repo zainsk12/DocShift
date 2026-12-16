@@ -76,12 +76,15 @@ export function compare(a,b){
   return {label,i,before,after,state,days}
  })
 }
+export function meetsRule(i,value,threshold){
+ if(value==null||threshold==null)return null
+ return i===0?value>=threshold:i===1?value<=threshold:threshold==='Optional'||value==='Available'
+}
 export function impact({i,state,before,after,days},v){
  if(state==='Needs review')return ['Needs review','Check both notices. A field is missing, repeated or unsupported.']
  if(i===3)return days?['Date changed',Math.abs(days)+' day'+(Math.abs(days)===1?'':'s')+(days<0?' earlier':' later')+'. Plan to submit by '+format(i,after.value)+'.']:['Unchanged','Submit by '+format(i,after.value)+'.']
  if(v==null)return ['Needs review','Complete this field in your profile.']
- const meets=r=>i===0?v>=r:i===1?v<=r:r==='Optional'||v==='Available'
- const old=meets(before.value),now=meets(after.value)
+ const old=meetsRule(i,v,before.value),now=meetsRule(i,v,after.value)
  const title=now?(old?'Still meets':'Resolved'):(old?'New issue':'Existing issue')
  const advice=['Check the marks threshold and any official exceptions.','Review the income limit with the grant office.','Request a bonafide certificate from your college.']
  return [title,now?(i===2&&after.value==='Required'?'Include your certificate.':'Meets the revised rule.'):advice[i]]

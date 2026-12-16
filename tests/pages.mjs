@@ -17,7 +17,7 @@ try{
   const r=route.request(), u=new URL(r.url())
   if(u.origin===origin && u.pathname.startsWith('/DocShift/')){
    const file=u.pathname.slice(10)||'index.html'
-   if(['index.html','style.css','app.bundle.js'].includes(file))return route.fulfill({path:dir+'/'+file})
+   if(['index.html','style.css','app.bundle.js','ocr.bundle.js'].includes(file))return route.fulfill({path:dir+'/'+file})
   }
   if(r.url()!==base+'compare'||r.method()!=='POST')return route.abort()
   calls++
@@ -34,5 +34,11 @@ try{
  await page.click('#next')
  assert.equal(calls,1)
  assert.equal(await page.locator('.tag').first().textContent(),'New issue')
+ page.setDefaultTimeout(30000)
+ await page.click('nav button')
+ await page.setInputFiles('#file1','samples/scanned-revision.pdf')
+ await page.waitForSelector('#scan-review[open]')
+ assert.match(await page.inputValue('#scan-text'),/70%/)
+ assert.equal(calls,1)
  console.log('Simulated GitHub Pages path and Lambda Function URL passed')
 }finally{await browser.close()}

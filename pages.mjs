@@ -11,7 +11,7 @@ export function preparePages(base, dir='docs'){
   const marker='name="compare-api" content=""'
   if(!html.includes(marker))throw Error('Missing endpoint configuration')
   mkdirSync(dir,{recursive:true})
-  for(const name of ['app.bundle.js','style.css'])copyFileSync(join('web',name),join(dir,name))
+  for(const name of ['app.bundle.js','ocr.bundle.js','style.css'])copyFileSync(join('web',name),join(dir,name))
   writeFileSync(join(dir,'index.html'),html.replace(marker,'name="compare-api" content="'+endpoint+'"'))
   writeFileSync(join(dir,'.nojekyll'),'')
   return endpoint

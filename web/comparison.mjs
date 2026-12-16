@@ -97,6 +97,7 @@ function textCounts(pages){
 function header(file,side){
  const head=node('div','doc-heading')
  head.append(node('small','',sideNames[side]),node('b','',file.name))
+ if(file.scans?.length)head.append(node('small','',file.scans.some(s=>s.text!==s.original)?'Edited OCR':'Reviewed OCR'))
  return head
 }
 function makePaper(file,side,pages,other,rules,select){

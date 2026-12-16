@@ -7,4 +7,5 @@ __pycache__/
 .venv/
 .aws-sam/
 web/app.bundle.js
+web/ocr.bundle.js
 backend/docshift.zip
