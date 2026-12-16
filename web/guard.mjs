@@ -34,7 +34,7 @@ function lines(file){
  for(const {text,page} of file.pages){
   for(const part of text.split(/[\r\n;]+/)){
    const line=part.trim().replace(/\s+/g,' ')
-   if(line)result.push({text:line.slice(0,1000),page,file:file.name})
+   if(line)result.push({text:line.slice(0,1000),page,file:file.name,slot:file.slot})
   }
  }
  return result
@@ -312,8 +312,8 @@ function completeness(rows,docs,add){
   }
  }
  for(const doc of docs){
-  if(!doc.type)add('docs',doc.name,'review','Unknown type','Select the document type or check this attachment manually.',doc.rows.slice(0,1))
-  else if(!requiredDocs.has(doc.type))add('docs',doc.name,'review','Extra document','Check whether this '+types[doc.type].label.toLowerCase()+' is needed.',doc.rows.slice(0,1))
+  if(!doc.type)add('docs',doc.name,'review','Unknown type','Select the document type or check this attachment manually.',doc.rows.slice(0,1),null,'extra/'+doc.identity)
+  else if(!requiredDocs.has(doc.type))add('docs',doc.name,'review','Extra document','Check whether this '+types[doc.type].label.toLowerCase()+' is needed.',doc.rows.slice(0,1),null,'extra/'+doc.identity)
  }
 }
 function eligibility(rules,fields,docs,now,add){
@@ -338,7 +338,7 @@ function eligibility(rules,fields,docs,now,add){
 
 function validity(notice,docs,now,deadline,add){
  const target=Math.max(now,deadline??now)
- const year=formFields({pages:notice.pages}).year
+ const year=formFields(notice).year
  const session=valueOf('year',year)
  const conditions=lines(notice)
  let checked=0
@@ -395,15 +395,25 @@ function validity(notice,docs,now,deadline,add){
   if(end==null&&!scoped)review.push('No clear expiry date. Confirm the validity period with the issuer.')
   const state=fail.length?'fail':review.length?'review':'pass'
   add('dates',doc.name,state,end<now?'Expired':state==='fail'?'Date conflict':state==='review'?'Verify dates':'Within dates',
-   [...fail,...review].join(' ')||(end!=null?'Valid through '+format(3,end)+'.':'Meets the stated date requirement.'),proof)
+   [...fail,...review].join(' ')||(end!=null?'Valid through '+format(3,end)+'.':'Meets the stated date requirement.'),proof,null,'validity/'+doc.identity)
  }
  if(!checked)add('dates','Validity period','review','No dates checked','Confirm whether any document has a validity period.',[])
 }
 export function audit(notice,form,attachments,now=today()){
  const rows=[]
- function add(group,title,state,label,note,proof,display){rows.push({group,title,state,label,note,proof,display})}
- const rules=extract(notice.pages).map(r=>({...r,proof:r.evidence.map(e=>({file:notice.name,page:e.page,text:e.quote}))}))
- const docs=attachments.map(d=>({...d,type:d.kind||identify(d),fields:formFields(d),rows:lines(d)}))
+ // Slot references keep citations unambiguous even for identical filenames.
+ notice={...notice,slot:1}
+ form={...form,slot:2}
+ function add(group,title,state,label,note,proof,display,key){
+  const dependencies=group==='match'?proof.filter(p=>p.slot>=3).map(p=>docs[p.slot-3].identity):[]
+  rows.push({group,title,state,label,note,proof,display,key,dependencies})
+ }
+ const rules=extract(notice.pages).map(r=>({...r,proof:r.evidence.map(e=>({file:notice.name,slot:1,page:e.page,text:e.quote}))}))
+ const docs=attachments.map((d,i)=>{
+  const file={...d,slot:i+3}
+  const type=d.kind||identify(d)
+  return {...file,type,identity:[type,d.trackingId??i].join('/'),fields:formFields(file),rows:lines(file)}
+ })
  const source=lines(notice)
  const fields=validate(source,form,rules,now,add)
  consistency(fields,docs,add)

@@ -1,5 +1,7 @@
+import {viewSources} from './annotations.js'
 import {audit,types,identify,formFields,profileData,widgetLines} from './guard.mjs'
-import {dashboard,examples} from './guard-view.js'
+import {snapshot,renderChanges} from './recheck.mjs'
+import {dashboard,examples,correctedExamples} from './guard-view.js'
 import {scanner,review} from './ocr.js'
 import {applicationTools,profileValues} from './planner.mjs'
 import {createComparison} from './comparison.mjs'
@@ -10,6 +12,7 @@ import {labels,profileLabels,extract,compare,impact,format} from './rules.mjs'
 globalThis.pdfjsWorker=worker
 const $=id=>document.getElementById(id)
 let mode='lens',nextType='',guardReport
+let baseline=null,attachmentId=0
 const modes={lens:'NoticeLens',guard:'FormGuard',full:'Complete Analysis'}
 const files=[null,null,null],titles=['Original notice','Revised notice','Applicant record']
 const samples=SAMPLES.map((data,i)=>new File([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],['original.pdf','revised.pdf','profile.pdf'][i],{type:'application/pdf'}))
@@ -24,7 +27,7 @@ if(endpoint){
  $('upload-privacy').textContent=note
 }
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const comparison=createComparison()
+const comparison=createComparison(viewSources)
 const tools=applicationTools()
 function show(step){
  $('intro').hidden=step!==-1
@@ -55,7 +58,7 @@ function enter(choice,demo=false){
  tabs[3].textContent=(single?'02':'04')+'   Readiness'
  $('swap').hidden=single
  $('doc-heading').textContent=modes[mode]
- $('compare').textContent=single?'Check application →':lens?'Compare notices →':'Compare and check →'
+ syncTracking()
  $('slots').classList.toggle('single',single)
  $('upload-privacy').textContent=single||!endpoint?'Use fictional records only. All checks run in this tab.':document.querySelector('.hint').textContent
  if(endpoint)document.querySelector('.privacy').textContent=single?'Local processing':endpoint==='/compare'?'Local Python API':'Cloud comparison'
@@ -67,6 +70,18 @@ function enter(choice,demo=false){
  if(demo)sampleRun()
 }
 $('open-guard').onclick=()=>show(3)
+function syncTracking(){
+ if(baseline&&baseline.notices.some((f,i)=>f!==files[i]))baseline=null
+ $('revision-note').hidden=!baseline
+ $('try-fix').hidden=!baseline||files.length!==6||!files.slice(1).every(f=>f?.sample)
+ $('compare').textContent=baseline?'Recheck corrections →':mode==='guard'?'Check application →':mode==='lens'?'Compare notices →':'Compare and check →'
+}
+$('track').onclick=()=>{
+ baseline={notices:files.slice(0,2),previous:snapshot(guardReport.rows),rules}
+ invalidate(false)
+}
+$('stop-tracking').onclick=()=>{baseline=null;syncTracking()}
+$('try-fix').onclick=()=>{nextType='';load(correctedExamples(),false,false,true)}
 $('guard-edit').onclick=()=>show(0)
 $('guard-print').onclick=()=>window.print()
 for(const [name,start,demo] of [['lens','start',document.querySelector('.demo')],['guard','guard-start',$('guard-demo')],['full','full-start',$('full-demo')]]){
@@ -112,6 +127,7 @@ $('swap').onclick=()=>{
 function editScan(i){
  review(files[i],i,updated=>{
   if(i===2&&mode!=='lens')updated.data=profileData(updated)
+  updated.sample=false
   files[i]=updated
   invalidate(i===2)
  })
@@ -144,7 +160,7 @@ function slots(){
     if(!doc.portrait)select.querySelector('option[value="photo"]').disabled=true
    }
    select.onchange=()=>{
-    if(doc){doc.kind=select.value;invalidate(false)}
+    if(doc){doc.kind=select.value;doc.sample=false;invalidate(false)}
     else nextType=select.value
    }
    drop.before(select)
@@ -181,6 +197,8 @@ function slots(){
 }
 function invalidate(profile){
  guardReport=null
+ syncTracking()
+ renderChanges(null,[])
  $('guard-body').replaceChildren()
  rules=[]
  comparison.clear()
@@ -255,7 +273,7 @@ async function decodeFile(file,i,force,session,kind){
   throw e
  }finally{await task.destroy()}
 }
-async function load(entries,demo=false,force=false){
+async function load(entries,demo=false,force=false,corrected=false){
  if(loading)return
  loading=true
  $('busy').textContent='Reading document text…'
@@ -269,12 +287,16 @@ async function load(entries,demo=false,force=false){
    const kind=demo?'':files[i]?.kind??nextType
    next[i]=await read(file,i,force,kind)
    if(i===2&&mode!=='lens')next[i].data=profileData(next[i])
-   if(i>=3)next[i].kind=kind
+   next[i].sample=demo
+   if(i>=3){
+    next[i].kind=kind
+    next[i].trackingId=files[i]?.trackingId??++attachmentId
+   }
   }
   nextType=''
   files.splice(0,files.length,...next)
   invalidate(entries.some(([i])=>i===2))
-  if(demo)await run()
+  if(demo||corrected)await run()
   else if(files[idx].verified===false)editScan(idx)
  }catch(e){$('alert').textContent=titles[idx]+': '+e.message+' No files were changed.';window.scrollTo(0,0)}
  finally{
@@ -296,23 +318,28 @@ for(const [,file] of examples(true)){
  $('guard-examples').append(link)
 }
 $('examples').innerHTML=samples.map((f,i)=>'<div><a download="'+f.name+'" href="'+URL.createObjectURL(f)+'">'+f.name+' ↓</a><pre></pre></div>').join('')
-function proof(field,name){
- return '<div><b>'+esc(name)+'</b>'+ (field.evidence.map(e=> '<p>'+(/\.pdf$/i.test(name)?'Page '+e.page+' · ':'')+esc(e.quote)+'</p>').join('')||'<p>No matching field</p>')+'</div>'
+function proof(field,file){
+ const name=file.name
+ return '<div><b>'+esc(name)+'</b>'+ (field.evidence.map((e,i)=> '<p>'+(/\.pdf$/i.test(name)?'Page '+e.page+' · ':'')+esc(e.quote)+' <button class="source-link" data-file="'+files.indexOf(file)+'" data-entry="'+i+'">Open page ↗</button></p>').join('')||'<p>No matching field</p>')+'</div>'
 }
 function evidence(r){
- return '<div class="proof">'+proof(r.before,files[0].name)+proof(r.after,files[1].name)+'</div>'
+ return '<div class="proof">'+proof(r.before,files[0])+proof(r.after,files[1])+'</div>'
+}
+function reviewApplication(){
+ guardReport=audit(files[1],files[2],files.slice(3))
+ dashboard(guardReport,files[1],files[2],mode==='full',files)
+ renderChanges(baseline?.previous,guardReport.rows)
+ baseline=null
+ syncTracking()
 }
 async function run(){
- if(mode!=='lens'){
-  guardReport=audit(files[1],files[2],files.slice(3))
-  dashboard(guardReport,files[1],files[2],mode==='full')
-  if(mode==='guard'){show(3);return}
- }
+ if(mode==='guard'){reviewApplication();show(3);return}
  const body=JSON.stringify({original:files[0].pages,revised:files[1].pages})
  if(new TextEncoder().encode(body).length>131072){
   $('alert').textContent='Notice text exceeds 128 KiB. Choose shorter notices.';window.scrollTo(0,0);return
  }
- if(endpoint){
+ if(baseline)rules=baseline.rules
+ else if(endpoint){
   $('busy').textContent='Comparing notices…'
   $('alert').textContent=''
   $('workspace').inert=document.querySelector('header').inert=true
@@ -340,13 +367,15 @@ async function run(){
    $('workspace').inert=document.querySelector('header').inert=false
   }
  }else rules=compare(files[0].data,files[1].data)
+ const rechecking=!!baseline
+ if(mode==='full')reviewApplication()
  const caption=f=>f.name+(f.scans?.length?(f.scans.some(s=>s.text!==s.original)?' (edited OCR)':' (reviewed OCR)'):'')
  $('sources').textContent=caption(files[0])+' → '+caption(files[1])+' · '+(files[2]?caption(files[2]):'Manual profile')
  comparison.load(rules,files.slice(0,2))
  tools.load(rules,files,guardReport?.tasks)
  const deadline=rules[3].after.value
  $('calendar').hidden=!Number.isInteger(deadline)||!Number.isFinite(new Date(deadline).getTime())
- report();show(1)
+ report();show(rechecking?3:1)
 }
 $('calendar').onclick=()=>{
  const deadline=rules[3].after.value
@@ -365,6 +394,18 @@ $('calendar').onclick=()=>{
  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }
 $('compare').onclick=run
+$('results').onclick=e=>{
+ const button=e.target.closest('[data-file]')
+ if(!button)return
+ const index=[...$('results').children].indexOf(button.closest('.result'))
+ const r=rules[index],slot=Number(button.dataset.file)
+ const evidence=[r.before,r.after,files[2]?.data[index]]
+ const entries=evidence.flatMap((field,i)=>(field?.evidence||[]).map(p=>({
+  file:files[i],text:p.quote,page:p.page,role:['Original','Revised','Applicant'][i]
+ })))
+ const position=evidence.slice(0,slot).reduce((n,f)=>n+f.evidence.length,0)+Number(button.dataset.entry)
+ viewSources(r.label,entries,position)
+}
 function report(){
  const values=profileValues(fields)
  tools.update(values)
@@ -377,7 +418,7 @@ function report(){
   statuses.push(title)
   const source=raw?(v!==raw.value?'Manual override':'Applicant record'):'Manual entry'
   const ok=['Still meets','Resolved','Unchanged'].includes(title)
-  return '<article class="result"><div class="bar"><h3>'+r.label+'</h3><b class="tag '+(ok?'green':'')+'">'+title+'</b></div><p>'+format(i,r.before.value)+' → '+format(i,r.after.value)+(i<3?' · Yours: '+format(i,v)+' ('+source+')':'')+'</p><b>'+action+'</b><details><summary>View evidence</summary>'+evidence(r)+(raw?proof(raw,files[2].name):'')+'</details></article>'
+  return '<article class="result"><div class="bar"><h3>'+r.label+'</h3><b class="tag '+(ok?'green':'')+'">'+title+'</b></div><p>'+format(i,r.before.value)+' → '+format(i,r.after.value)+(i<3?' · Yours: '+format(i,v)+' ('+source+')':'')+'</p><b>'+action+'</b><details><summary>View evidence</summary>'+evidence(r)+(raw?proof(raw,files[2]):'')+'</details></article>'
  }).join('')
  $('summary').textContent=['New issue','Existing issue','Needs review','Resolved'].map(s=>s+' · '+statuses.filter(t=>t===s).length).join('   /   ')
 }

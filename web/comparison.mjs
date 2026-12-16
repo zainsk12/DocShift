@@ -134,7 +134,7 @@ function makePaper(file,side,pages,other,rules,select){
  paper.append(header(file,side),note,body)
  return {paper,body,note,refs}
 }
-export function createComparison(){
+export function createComparison(viewSources){
  let rules=[],files=[],values=[],filter='all',papers=[]
  const reader=$('reader'),picker=$('rule-picker')
  const peek=index=>{
@@ -170,6 +170,14 @@ export function createComparison(){
   reader.showModal()
   peek(index)
   picker.focus({preventScroll:true})
+ }
+ $('view-pages').onclick=()=>{
+  const r=rules[Number(picker.value)]
+  const entries=files.flatMap((file,i)=>{
+   const proof=r&&(i?r.after:r.before).evidence
+   return (proof?.length?proof:[{page:1,quote:''}]).map(p=>({file,page:p.page,text:p.quote,role:sideNames[i]}))
+  })
+  viewSources(r?.label||'Both notices',entries)
  }
  $('full-text').onclick=()=>open(-1)
  $('close-reader').onclick=()=>reader.close()

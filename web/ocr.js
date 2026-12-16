@@ -97,9 +97,23 @@ export function scanner(){
    if(!preview)throw Error('Unable to preview the image.')
    if(stopped)throw Error('Recognition cancelled.')
    enhance(canvas)
-   const {data}=await guard(engine.recognize(canvas,{rotateAuto:true}))
+   const {data}=await guard(engine.recognize(canvas,{rotateAuto:true},{text:true,blocks:true,imageColor:true}))
    const text=data.text.trim()
-   return {preview,page,text,original:text,confidence:data.confidence}
+   // Tesseract coordinates refer to the deskewed input. Keep that image
+   // only when it differs geometrically from the review preview.
+   const regions=[]
+   for(const block of data.blocks||[])for(const para of block.paragraphs||[]){
+    for(const line of para.lines||[]){
+     const {x0,y0,x1,y1}=line.bbox
+     regions.push({text:line.text,box:[x0,y0,x1,y1]})
+    }
+   }
+   let aligned
+   if(data.rotateRadians&&data.imageColor){
+    const bytes=Uint8Array.from(atob(data.imageColor.split(',')[1]),c=>c.charCodeAt(0))
+    aligned=new Blob([bytes],{type:'image/png'})
+   }
+   return {preview,aligned,regions,page,text,original:text,confidence:data.confidence}
   }finally{
    canvas.width=canvas.height=0
    if(cancel.onclick===stop){cancel.hidden=true;busy.textContent=''}

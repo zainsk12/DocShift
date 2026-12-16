@@ -41,6 +41,22 @@ Open `web/index.html` in Chrome. Once built, DocShift works offline without an A
 3. Choose **Check application**. Select a category to inspect the findings and open **Source evidence** to see where the values came from. Print the report or save it as a PDF.
 4. Review the correction checklist, update the original files and replace them to run a fresh check. Ticking an item records your progress without changing the findings. Standalone checklist ticks last for the current review. In Complete Analysis the corrections appear in the **My impact** checklist.
 
+### Recheck a corrected application
+
+Choose **Recheck corrections** in the readiness report. Replace the corrected form or supporting files in their existing slots, then run **Recheck corrections** on the document screen. Use the same applicant. Changing a notice or switching modes starts a fresh check. Complete Analysis reuses the existing notice comparison during a tracked recheck.
+
+The report compares the last two checks in this tab. A finding is **Resolved** when the corresponding check passes. **Still open** and **New** identify current issues. **Not rechecked** means a previous check or supporting record is unavailable. Select a row to inspect current evidence. Printing the report includes the comparison. Starting over or refreshing clears the history.
+
+For a quick demonstration, choose **Try FormGuard** → **Recheck corrections** → **Try corrected sample**. The sample fixes the contact and declaration errors, reconciles marks and income and adds a certificate. The name variation and expired income certificate still need attention.
+
+### Inspect the source page
+
+- In NoticeLens, select a comparison row and choose **View source pages**. Switch between the original and revised documents using the source selector.
+- In FormGuard, choose **View on page** for a finding or expand **Source evidence** and open a specific reference. In the impact report, expand **View evidence**.
+- Use the arrow buttons to browse pages, zoom into a region, or choose **Jump to evidence** to return to the cited passage.
+
+The viewer renders PDFs, photos and scans on the device. TXT and DOCX use extracted text. Highlights follow PDF text runs, form fields or OCR lines. Duplicate passages, edited OCR and calculated values can prevent a unique match. Check the page manually when the location is uncertain. The source files stay unchanged.
+
 ### What the checks cover
 
 - **Form fields** include contact details, birth date, academic marks, income, declaration status and required questions. Use one labelled value per line. Mark required fields with an asterisk or list them under `Required fields:` in the notice. Basic named PDF text fields and declaration checkboxes are supported. Some PDF forms may need to be exported as a flattened copy.
@@ -87,6 +103,7 @@ npm test
 npm run test:comparison
 npm run test:planner
 npm run test:guard
+npm run test:recheck
 npm run test:recognition
 npm run test:ocr
 npm run test:api

@@ -1,3 +1,4 @@
+import {viewSources} from './annotations.js'
 import {format} from './rules.mjs'
 
 const sample=[
@@ -12,6 +13,12 @@ export function examples(full){
  return sample.map(([name,text],i)=>[i,new File([text],name,{type:'text/plain'})]).slice(full?0:1)
 }
 
+export function correctedExamples(){
+ const revised=sample[2][1].replace('mira@example','mira@example.org').replace('78%','76%')
+  .replace('220000','240000').replace('Missing','Available').replace('Unchecked','Accepted')
+ return [[2,new File([revised],'corrected-application.txt',{type:'text/plain'})],
+  [6,new File(['Bonafide certificate\nName: Mira Rao\nCollege: Northbank College\nAcademic year: 2026-27'],'bonafide.txt',{type:'text/plain'})]]
+}
 function el(tag,cls,text){
  const node=document.createElement(tag)
  node.className=cls
@@ -20,8 +27,10 @@ function el(tag,cls,text){
 }
 const groupNames={form:'Form fields',match:'Consistency',docs:'Documents',rules:'Eligibility',dates:'Validity'}
 const status={pass:'Passed',review:'Review',fail:'Action required'}
-function finding(row){
+function finding(row,index,files){
  const card=el('article','finding '+row.state)
+ card.id='finding-'+index
+ card.tabIndex=-1
  const head=el('div','bar')
  head.append(el('strong','',row.title),el('span','badge',(row.state==='review'?'Review · ':'')+row.label))
  card.append(head)
@@ -38,16 +47,25 @@ function finding(row){
  if(row.proof.length){
   const evidence=el('details','citations')
   evidence.append(el('summary','','Source evidence · '+row.proof.length))
-  for(const source of row.proof){
+  const entries=row.proof.map(p=>({...p,file:files[p.slot],role:p.slot===1?'Notice':p.slot===2?'Form':'Attachment '+(p.slot-2)}))
+  if(row.state!=='pass'){
+   const jump=el('button','source-link','View on page ↗')
+   jump.onclick=()=>viewSources(row.title,entries)
+   card.append(jump)
+  }
+  for(const [i,source] of row.proof.entries()){
    const line=el('div','')
    line.append(el('b','',source.file+' · p. '+source.page),el('div','',source.text))
+   const open=el('button','source-link','Open page ↗')
+   open.onclick=()=>viewSources(row.title,entries,i)
+   line.append(open)
    evidence.append(line)
   }
   card.append(evidence)
  }
  return card
 }
-export function dashboard(report,notice,application,full){
+export function dashboard(report,notice,application,full,files){
  const body=document.getElementById('guard-body')
  document.getElementById('guard-source').textContent=application.name+' · Checked against '+notice.name+' · '+format(3,report.now)
  const failures=report.rows.filter(r=>r.state==='fail').length
@@ -68,7 +86,7 @@ export function dashboard(report,notice,application,full){
   metric.append(el('span','',name),el('b','',passed+' / '+rows.length),el('span','','checks passed'))
   metric.onclick=()=>{heading.focus();heading.scrollIntoView({block:'start'})}
   links.append(metric)
-  groups.append(heading,...rows.map(finding))
+  groups.append(heading,...rows.map(row=>finding(row,report.rows.indexOf(row),files)))
  }
  const plan=el('section','repair')
  if(report.tasks.length&&full){

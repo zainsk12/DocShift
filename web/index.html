@@ -32,6 +32,17 @@
  <div id="scan-error" role="alert"></div>
  <div class="bar"><button id="scan-undo">Restore recognized text</button><button class="primary" id="scan-save">Confirm text</button></div>
 </dialog>
+<dialog id="annotation" aria-labelledby="annotation-title">
+ <div class="bar reader-top"><h3 id="annotation-title">Source page</h3><button id="close-page" autofocus>Close ×</button></div>
+ <div class="bar page-tools">
+  <select id="source-picker" aria-label="Evidence source"></select>
+  <div><button id="page-prev" aria-label="Previous page">←</button><span id="page-count"></span><button id="page-next" aria-label="Next page">→</button></div>
+  <div><button id="zoom-out" aria-label="Zoom out">−</button><button id="fit-page">Fit width</button><button id="zoom-in" aria-label="Zoom in">+</button></div>
+ </div>
+ <div id="page-frame" tabindex="0" role="region" aria-label="Document preview"></div>
+ <div class="bar"><p id="page-state" role="status"></p><button id="locate">Jump to evidence</button></div>
+ <div id="page-quote"></div>
+</dialog>
 <section id="intro">
 <div class="hero">
 <div><div class="eyebrow">SCHOLARSHIP APPLICATIONS</div>
@@ -51,6 +62,12 @@
 <div id="workspace" hidden>
 <nav><button>01 &nbsp; Documents</button><button>02 &nbsp; Changes</button><button>03 &nbsp; My impact</button><button hidden>04 &nbsp; Readiness</button></nav>
 <section id="docs"><h2 id="doc-heading">Choose your documents</h2><p><span id="upload-privacy">Use fictional records only.</span> Choose English documents or photos. PDF, JPG, PNG and WebP up to 12 MB. DOCX and TXT up to 2 MB. PDFs up to 10 pages.</p>
+<div id="revision-note" hidden>
+ <small>TRACKING CORRECTIONS</small><h3>Replace the files you corrected</h3>
+ <p>Use the same applicant and notice. A new notice starts a fresh check. This comparison stays in this tab.</p>
+ <button id="try-fix" class="outline" hidden>Try corrected sample</button>
+ <button id="stop-tracking">Stop tracking</button>
+</div>
 <div class="grid" id="slots"></div>
 <section id="attachments" hidden>
 <div class="bar"><h3>Supporting documents</h3><span class="hint" id="support-count"></span></div>
@@ -79,6 +96,7 @@
 <button id="prev-rule" aria-label="Previous requirement">←</button>
 <select id="rule-picker" aria-label="Highlight requirement"></select>
 <button id="next-rule" aria-label="Next requirement">→</button>
+<button id="view-pages">View source pages</button>
 <span id="reader-status" role="status"></span>
 </div>
 <div id="papers"></div>
@@ -150,8 +168,9 @@
 </div>
 </section>
 <section id="guard" hidden>
-<div class="bar"><h2>Application readiness</h2><div class="actions"><button id="guard-edit" class="outline">Change files</button><button id="guard-print" class="primary">Print / Save PDF</button></div></div>
+<div class="bar"><h2>Application readiness</h2><div class="actions"><button id="track" class="primary">Recheck corrections →</button><button id="guard-edit" class="outline">Change files</button><button id="guard-print" class="outline">Print / Save PDF</button></div></div>
 <p id="guard-source"></p>
+<section id="revision-results" hidden></section>
 <div id="guard-body"></div>
 </section></div>
 <footer>DocShift &nbsp; / &nbsp; AWS Winter League 2026 <span>PDF · DOCX · TXT · JPG · PNG · WebP</span></footer>
