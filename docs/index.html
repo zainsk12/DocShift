@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="compare-api" content="https://mhcjkagw6cti42ehaazddwphgq0aojif.lambda-url.ap-south-1.on.aws/compare">
+<title>DocShift · Scholarship application review</title>
+<link rel="stylesheet" href="style.css"><script defer src="app.bundle.js"></script>
+</head><body>
+<header><div class="wrap bar">
+<button id="home" aria-label="DocShift home"><svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true"><path fill="#13977e" d="M1 7h19v26H1z"/><path fill="#103440" stroke="#fafaf7" stroke-width="2" d="M10 1h15l8 8v21H10z"/><path fill="none" stroke="#97f2c7" stroke-width="2" d="M15 13h12m-12 5h12m-12 5h7"/></svg>DocShift</button>
+<div class="privacy"><span>●</span> Local processing</div>
+<button id="clear" hidden>Start over</button></div></header>
+<main class="wrap">
+<div id="alert" role="alert"></div><div id="busy" role="status"></div>
+<button id="cancel-scan" hidden>Cancel recognition</button>
+<dialog id="scan-review" aria-labelledby="scan-title">
+ <div class="bar"><h3 id="scan-title">Review scanned text</h3><button id="scan-close">Cancel ×</button></div>
+ <p id="scan-file"></p>
+ <div class="bar scan-toolbar">
+  <label>Page <select id="scan-page"></select></label>
+  <button id="scan-zoom" aria-pressed="false">Zoom in</button>
+  <button id="scan-rotate">Rotate 90° and reread</button>
+ </div>
+ <div class="scan-columns">
+  <div id="scan-frame" tabindex="0" aria-label="Source image"><img id="scan-image" alt="Page being transcribed"></div>
+  <div class="transcript"><label for="scan-text">Recognized text</label>
+   <p id="scan-confidence"></p>
+   <textarea id="scan-text" spellcheck="false" maxlength="131072" placeholder="Type the text here if the scan is unclear."></textarea>
+   <div id="scan-fields" role="status"></div>
+  </div>
+ </div>
+ <p class="hint">Check dates, percentages, amounts and any exceptions on every page. Your corrections become the evidence used for comparison.</p>
+ <div id="scan-error" role="alert"></div>
+ <div class="bar"><button id="scan-undo">Restore recognized text</button><button class="primary" id="scan-save">Confirm text</button></div>
+</dialog>
+<dialog id="annotation" aria-labelledby="annotation-title">
+ <div class="bar reader-top"><h3 id="annotation-title">Source page</h3><button id="close-page" autofocus>Close ×</button></div>
+ <div class="bar page-tools">
+  <select id="source-picker" aria-label="Evidence source"></select>
+  <div><button id="page-prev" aria-label="Previous page">←</button><span id="page-count"></span><button id="page-next" aria-label="Next page">→</button></div>
+  <div><button id="zoom-out" aria-label="Zoom out">−</button><button id="fit-page">Fit width</button><button id="zoom-in" aria-label="Zoom in">+</button></div>
+ </div>
+ <div id="page-frame" tabindex="0" role="region" aria-label="Document preview"></div>
+ <div class="bar"><p id="page-state" role="status"></p><button id="locate">Jump to evidence</button></div>
+ <div id="page-quote"></div>
+</dialog>
+<section id="intro">
+<div class="hero">
+<div><div class="eyebrow">SCHOLARSHIP APPLICATIONS</div>
+<h1>Check before<br> <em>you apply.</em></h1>
+<p class="lead">See what changed in a notice, catch mistakes in your form and find missing documents before you submit.</p>
+<p class="hint">Use fictional data only. Files stay in this tab.</p></div>
+<div class="art" aria-hidden="true"><div class="sheet old"><small>01 &nbsp; ORIGINAL</small><h3>Student Grant</h3><i></i><i></i><i></i><i></i></div>
+<div class="sheet revised"><small>02 &nbsp; REVISED</small><h3>Student Grant</h3><i></i><i></i><b>Minimum marks</b><div class="delta"><del>60%</del> → <strong>70%</strong></div><i></i><i></i></div>
+<div class="flag"><b>↗</b><div>New requirement<br><small>Your marks · 68%</small></div></div></div>
+</div>
+<div class="steps modes">
+<article><small>01 / NOTICE COMPARISON</small><h3>NoticeLens</h3><p>Compare two notices and see how each change affects you.</p><button class="outline" id="start">Compare notices →</button><button class="demo">Try the sample</button></article>
+<article><small>02 / APPLICATION CHECK</small><h3>FormGuard</h3><p>Check a filled form and its supporting documents against one notice.</p><button class="outline" id="guard-start">Check a form →</button><button id="guard-demo">Try FormGuard</button></article>
+<article><small>03 / BOTH TOOLS</small><h3>Complete Analysis</h3><p>Compare both versions, then check your application against the revision.</p><button class="primary" id="full-start">Run both checks →</button><button id="full-demo">Try both tools</button></article>
+</div>
+</section>
+<div id="workspace" hidden>
+<nav><button>01 &nbsp; Documents</button><button>02 &nbsp; Changes</button><button>03 &nbsp; My impact</button><button hidden>04 &nbsp; Readiness</button></nav>
+<section id="docs"><h2 id="doc-heading">Choose your documents</h2><p><span id="upload-privacy">Use fictional records only.</span> Choose English documents or photos. PDF, JPG, PNG and WebP up to 12 MB. DOCX and TXT up to 2 MB. PDFs up to 10 pages.</p>
+<div id="revision-note" hidden>
+ <small>TRACKING CORRECTIONS</small><h3>Replace the files you corrected</h3>
+ <p>Use the same applicant and notice. A new notice starts a fresh check. This comparison stays in this tab.</p>
+ <button id="try-fix" class="outline" hidden>Try corrected sample</button>
+ <button id="stop-tracking">Stop tracking</button>
+</div>
+<div class="grid" id="slots"></div>
+<section id="attachments" hidden>
+<div class="bar"><h3>Supporting documents</h3><span class="hint" id="support-count"></span></div>
+<p>Add one file at a time. Check the detected type or choose it yourself. Select Passport photo before adding a portrait to skip text recognition.</p>
+<div id="support-list" class="grid"></div>
+</section>
+<details><summary>Supported format & sample files</summary>
+<p>Use one requirement per line or a simple two-column table. Try “Minimum percentage – 70%”, “Family income limit: ₹2.5 lakh” or “Apply by 24 December 2026”. Use month names or YYYY-MM-DD for clarity. Use UTF-8 for TXT. For printed English, use clear, evenly lit photos. OCR runs on this device. Use “Scan as images” to reread a PDF with a poor text layer. Handwriting and password-protected documents are unsupported. Download the examples to try your own upload.</p><div id="examples" class="grid"></div><div id="guard-examples" class="grid" hidden></div></details>
+<div class="actions"><button class="primary" id="compare" disabled>Compare notices →</button><button class="outline" id="swap" disabled>⇄ Swap notices</button><button class="outline demo">Load sample PDFs</button></div></section>
+<section id="changes" hidden>
+<div class="bar compare-heading">
+<div><h2 id="count"></h2><p id="comparison-note"></p></div>
+<button class="primary" id="next">Check my impact →</button>
+</div>
+<div class="bar compare-tools">
+<div id="filters" role="group" aria-label="Filter requirements"></div>
+<button id="full-text" class="outline">Read both notices ↗</button>
+</div>
+<div id="rows" aria-label="Notice comparison"></div>
+<p class="hint" id="comparison-help">Select a row to see the highlighted passages. Only the four supported fields count toward confirmed changes.</p>
+<dialog id="reader" aria-labelledby="reader-title">
+<div class="bar reader-top">
+<h3 id="reader-title">Notice evidence</h3><button id="close-reader" aria-label="Close evidence">Close ×</button>
+</div>
+<div class="bar reader-controls">
+<button id="prev-rule" aria-label="Previous requirement">←</button>
+<select id="rule-picker" aria-label="Highlight requirement"></select>
+<button id="next-rule" aria-label="Next requirement">→</button>
+<button id="view-pages">View source pages</button>
+<span id="reader-status" role="status"></span>
+</div>
+<div id="papers"></div>
+<p id="reader-note"></p>
+</dialog>
+</section>
+<section id="personal" hidden><h2 id="impact-title">My application report</h2><p id="sources"></p>
+<button id="open-guard" class="primary" hidden>View application readiness →</button>
+<div id="views" role="group" aria-label="Application tools">
+<button aria-controls="report-view" aria-pressed="true">Report</button>
+<button aria-controls="checklist" aria-pressed="false">Checklist <span id="task-count"></span></button>
+<button aria-controls="simulator" aria-pressed="false">Simulator</button>
+</div>
+<div id="report-view">
+<div class="panel"><h3>Applicant details</h3><p id="origin"></p><div class="grid">
+<label>Academic marks (%)<input type="number" min="0" max="100" step="any" id="marks" placeholder="e.g. 68"></label>
+<label>Family income (₹)<input type="number" min="0" max="9007199254740991" step="1" id="income" placeholder="e.g. 240000"></label>
+<label>Bonafide certificate<select id="cert"><option value="">Unknown</option><option>Available</option><option>Missing</option></select></label>
+</div><button id="restore">Reset applicant details</button></div>
+<p id="summary" role="status"></p><div id="results"></div>
+<p>Check the official notice for exceptions and other requirements. This report covers four fields and does not confirm eligibility.</p>
+<div class="actions"><button class="primary" id="print">Print / Save as PDF</button><button class="outline" id="calendar" hidden>Download deadline (.ics)</button><button class="outline" id="back">Review changes</button></div>
+</div>
+<div id="checklist" hidden>
+<div class="plan-layout">
+<aside class="plan-box">
+<small>YOUR PROGRESS</small>
+<div id="progress-label" role="status"></div>
+<progress id="progress" aria-label="Completed tasks"></progress>
+<p id="plan-notice"></p>
+<p class="plan-caveat">Checking a task records your work. It does not verify eligibility or submit an application.</p>
+</aside>
+<div class="task-list" id="tasks"></div>
+</div>
+<div class="plan-controls">
+<label><input id="remember" type="checkbox" autocomplete="off"> Remember progress on this device</label>
+<p id="storage-note" class="hint" role="status"></p>
+<div class="actions">
+<button class="primary" id="print-plan">Print / Save checklist</button>
+<button class="outline" id="reset-plan">Clear ticks</button>
+<button id="forget">Delete all saved progress</button>
+</div></div>
+</div>
+<div id="simulator" hidden>
+<div class="bar sim-heading"><p>Try different values against the revised rules. Your report and checklist stay unchanged.</p>
+<button class="outline" id="sim-reset">Reset to my profile</button></div>
+<div id="scenario-summary" role="status"></div>
+<div id="sim-grid">
+<div class="sim-controls">
+<small>WHAT IF?</small>
+<div class="variable">
+<label for="test-marks">Academic marks (%)</label>
+<input type="number" min="0" max="100" step="any" id="test-marks" placeholder="Enter marks">
+<div class="scale"><input type="range" min="0" max="100" step="0.01" id="marks-range" aria-label="Adjust hypothetical marks"><i></i></div>
+<div class="scale-key" id="marks-limit"></div>
+</div>
+<div class="variable">
+<label for="test-income">Family income (₹)</label>
+<input type="number" min="0" max="9007199254740991" step="1" id="test-income" placeholder="Enter annual income">
+<div class="scale"><input type="range" min="0" step="1" id="income-range" aria-label="Adjust hypothetical income"><i></i></div>
+<div class="scale-key" id="income-limit"></div>
+</div>
+<label for="test-cert">Bonafide certificate</label>
+<select id="test-cert"><option value="">Unknown</option><option>Available</option><option>Missing</option></select>
+</div>
+<div id="scenarios"></div>
+</div>
+<p class="hint">The three checks cover marks, income and certificate status. The deadline stays fixed. Verify any exceptions in the official notice.</p>
+</div>
+</section>
+<section id="guard" hidden>
+<div class="bar"><h2>Application readiness</h2><div class="actions"><button id="track" class="primary">Recheck corrections →</button><button id="guard-edit" class="outline">Change files</button><button id="guard-print" class="outline">Print / Save PDF</button></div></div>
+<p id="guard-source"></p>
+<section id="revision-results" hidden></section>
+<div id="guard-body"></div>
+</section></div>
+<footer>DocShift &nbsp; / &nbsp; AWS Winter League 2026 <span>PDF · DOCX · TXT · JPG · PNG · WebP</span></footer>
+</main></body></html>
