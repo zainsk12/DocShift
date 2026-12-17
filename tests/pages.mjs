@@ -15,12 +15,23 @@ try{
  const page=await browser.newPage()
  page.setDefaultTimeout(6000)
  const origin='https://zainsk12.github.io'
- let calls=0
+ let calls=0, demoCalls=0, demoAvailable=true
  await page.route('**/*',async route=>{
   const r=route.request(), u=new URL(r.url())
   if(u.origin===origin && u.pathname.startsWith('/DocShift/')){
    const file=u.pathname.slice(10)||'index.html'
    if(['index.html','style.css','app.bundle.js','ocr.bundle.js'].includes(file))return route.fulfill({path:dir+'/'+file})
+  }
+  if(r.url()===base+'demo'&&r.method()==='GET'){
+   demoCalls++
+   const headers={'access-control-allow-origin':origin}
+   if(!demoAvailable)return route.fulfill({status:502,headers,body:''})
+   const files=['original.pdf','revised.pdf'].map((name,index)=>({
+    name,contentType:'application/pdf',
+    // Reverse the fixture contents to prove comparison uses fetched bytes.
+    base64:readFileSync(index?'samples/original.pdf':'samples/revised.pdf').toString('base64')
+   }))
+   return route.fulfill({json:{files},headers})
   }
   if(r.url()!==base+'compare'||r.method()!=='POST')return route.abort()
   calls++
@@ -56,12 +67,20 @@ try{
  await page.click('.demo')
  await page.click('#next')
  assert.equal(calls,2)
+ assert.equal(demoCalls,1)
+ assert.equal(await page.locator('.tag').first().textContent(),'Resolved')
+ demoAvailable=false
+ await page.click('#home')
+ await page.click('.demo')
+ await page.click('#next')
+ assert.equal(calls,3)
+ assert.equal(demoCalls,2)
  assert.equal(await page.locator('.tag').first().textContent(),'New issue')
  page.setDefaultTimeout(30000)
  await page.click('nav button')
  await page.setInputFiles('#file1','samples/scanned-revision.pdf')
  await page.waitForSelector('#scan-review[open]')
  assert.match(await page.inputValue('#scan-text'),/70%/)
- assert.equal(calls,2)
- console.log('Simulated GitHub Pages path and Lambda Function URL passed')
+ assert.equal(calls,3)
+ console.log('GitHub Pages comparison, fetched S3 fixtures and bundled fallback passed')
 }finally{await browser.close()}

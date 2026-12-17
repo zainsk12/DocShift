@@ -1,6 +1,10 @@
 import base64
 import json
 import unittest
+from io import BytesIO
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, call, patch
 from backend.lambda_function import lambda_handler, LIMIT
 
 OLD = "01 Minimum marks: 60%\nMaximum family income: INR 300000\nBonafide certificate: Optional\nApplication deadline: 30 Dec 2026"
@@ -49,3 +53,47 @@ class Backend(unittest.TestCase):
         self.assertEqual(lambda_handler(event("x"*LIMIT), None)["statusCode"], 413)
         self.assertEqual(lambda_handler(dict(event(), rawPath="/"), None)["statusCode"], 404)
         self.assertEqual(lambda_handler({}, None)["statusCode"], 405)
+
+
+class Demo(unittest.TestCase):
+    def setUp(self):
+        self.event = {
+            "version": "2.0",
+            "routeKey": "GET /demo",
+            "rawPath": "/demo",
+            "requestContext": {"http": {"method": "GET", "path": "/demo"}},
+        }
+
+    def test_reads_only_fixed_objects_and_returns_matching_pdfs(self):
+        names = ["original.pdf", "revised.pdf"]
+        samples = Path(__file__).resolve().parents[1] / "samples"
+        pdfs = [(samples / name).read_bytes() for name in names]
+        streams = [BytesIO(pdf) for pdf in pdfs]
+        client = Mock()
+        client.get_object.side_effect = [{"Body": stream} for stream in streams]
+        sdk = {
+            "boto3": SimpleNamespace(client=Mock(return_value=client)),
+            "botocore.exceptions": SimpleNamespace(
+                BotoCoreError=RuntimeError, ClientError=ValueError
+            ),
+        }
+        with patch.dict("sys.modules", sdk), patch.dict(
+            "os.environ", {"DOCSHIFT_DEMO_BUCKET": "test-bucket"}
+        ):
+            result = lambda_handler(dict(self.event, rawQueryString="key=private.pdf"), None)
+        self.assertEqual(result["statusCode"], 200)
+        self.assertEqual(client.get_object.call_args_list, [
+            call(Bucket="test-bucket", Key="demo/v1/" + name) for name in names
+        ])
+        files = json.loads(result["body"])["files"]
+        self.assertEqual([file["name"] for file in files], names)
+        self.assertEqual([file["contentType"] for file in files], ["application/pdf"] * 2)
+        self.assertEqual([base64.b64decode(file["base64"]) for file in files], pdfs)
+        self.assertTrue(all(stream.closed for stream in streams))
+
+    def test_route_and_configuration_fail_closed(self):
+        with patch.dict("os.environ", {"DOCSHIFT_DEMO_BUCKET": ""}):
+            self.assertEqual(lambda_handler(self.event, None)["statusCode"], 503)
+        self.assertEqual(
+            lambda_handler(dict(self.event, routeKey="$default"), None)["statusCode"], 404
+        )

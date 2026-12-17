@@ -19,6 +19,8 @@ const samples=SAMPLES.map((data,i)=>new File([Uint8Array.from(atob(data),c=>c.ch
 const tabs=[...document.querySelectorAll('nav button')],fields=['marks','income','cert'].map($)
 let rules=[],loading=false
 const endpoint=document.querySelector('meta[name="compare-api"]').content
+const demoEndpoint=/^https:\/\/[a-z0-9]+\.execute-api\.[a-z0-9-]+\.amazonaws\.com\/compare$/.test(endpoint)
+ ? new URL('/demo',endpoint).href : ''
 if(endpoint){
  const local=endpoint==='/compare'
  document.querySelector('.privacy').textContent=local?'Local Python API':'Cloud comparison'
@@ -281,6 +283,7 @@ async function load(entries,demo=false,force=false,corrected=false){
  $('workspace').inert=$('intro').inert=document.querySelector('header').inert=true
  let idx
  try{
+  if(typeof entries==='function')entries=await entries()
   const next=demo?[null,null,null]:files.slice()
   for(const [i,file] of entries){
    idx=i
@@ -305,10 +308,33 @@ async function load(entries,demo=false,force=false,corrected=false){
   $('workspace').inert=$('intro').inert=document.querySelector('header').inert=false
  }
 }
+async function noticeSamples(){
+ if(!demoEndpoint)return [...samples.entries()]
+ $('busy').textContent='Loading the sample notices…'
+ const maxPdfBytes=256*1024
+ try{
+  const response=await fetch(demoEndpoint,{credentials:'omit',signal:AbortSignal.timeout(12000)})
+  if(!response.ok)throw Error('Sample request failed')
+  const {files:remoteFiles}=await response.json()
+  if(!Array.isArray(remoteFiles)||remoteFiles.length!==2)throw Error('Expected two notices')
+  const notices=samples.slice(0,2).map(({name})=>{
+   const file=remoteFiles.find(item=>item?.name===name)
+   if(file?.contentType!=='application/pdf'||typeof file.base64!=='string'||
+      file.base64.length>Math.ceil(maxPdfBytes/3)*4)throw Error('Invalid sample PDF')
+   const pdf=atob(file.base64)
+   if(pdf.length>maxPdfBytes||!pdf.startsWith('%PDF-'))throw Error('Invalid sample PDF')
+   return new File([Uint8Array.from(pdf,c=>c.charCodeAt(0))],name,{type:file.contentType})
+  })
+  $('busy').textContent='Reading document text…'
+  return [[0,notices[0]],[1,notices[1]],[2,samples[2]]]
+ }catch{
+  $('busy').textContent='Reading the bundled sample notices…'
+  return [...samples.entries()]
+ }
+}
 function sampleRun(){
  nextType=''
- const entries=mode==='lens'?[...samples.entries()]:examples(mode==='full')
- return load(entries,true)
+ return load(mode==='lens'?noticeSamples:examples(mode==='full'),true)
 }
 document.querySelector('#docs .demo').onclick=sampleRun
 for(const [,file] of examples(true)){

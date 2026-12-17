@@ -1,17 +1,26 @@
-"""Stateless Lambda Function URL endpoint for fictional notices."""
+"""DocShift notice comparison and fictional demo endpoints."""
 import base64
 import json
+import logging
+import os
+import pkgutil
 import re
+from contextlib import closing
 from datetime import date
 
 LIMIT = 128 * 1024
+DEMO_PDF_LIMIT = 256 * 1024
+DEMO_FILES = (
+    ("original.pdf", "demo/v1/original.pdf"),
+    ("revised.pdf", "demo/v1/revised.pdf"),
+)
+LOGGER = logging.getLogger(__name__)
 FIELDS = [
     ("minimum_marks", "Minimum marks", "percent"),
     ("maximum_income", "Maximum family income", "INR"),
     ("certificate", "Bonafide certificate", "requirement"),
     ("deadline", "Application deadline", "utc_ms"),
 ]
-import pkgutil
 
 P = json.loads(pkgutil.get_data(__name__, "patterns.json").decode("utf-8-sig"))
 LABELS = [re.compile("^" + p + r"(?=$|[ :=|–—-])") for p in P["notice"]]
@@ -108,8 +117,48 @@ def response(status, data):
             "cache-control": "no-store"}, "body": json.dumps(data, ensure_ascii=False)}
 
 
+def read_demo_files(bucket):
+    # Import the runtime SDK only for this route so local comparisons need no SDK.
+    import boto3
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    files = []
+    try:
+        s3 = boto3.client("s3")
+        for name, key in DEMO_FILES:
+            obj = s3.get_object(Bucket=bucket, Key=key)
+            with closing(obj["Body"]) as stream:
+                pdf = stream.read(DEMO_PDF_LIMIT + 1)
+            if len(pdf) > DEMO_PDF_LIMIT or not pdf.startswith(b"%PDF-"):
+                LOGGER.error("Unexpected content for demo file %s", name)
+                return None
+            files.append({
+                "name": name,
+                "contentType": "application/pdf",
+                "base64": base64.b64encode(pdf).decode("ascii"),
+            })
+    except ClientError as error:
+        LOGGER.error("S3 demo read failed: %s", error.response["Error"]["Code"])
+        return None
+    except BotoCoreError as error:
+        LOGGER.error("S3 demo read failed: %s", type(error).__name__)
+        return None
+    return files
+
+
 def lambda_handler(event, context):
     method = event.get("requestContext", {}).get("http", {}).get("method")
+    if method == "GET" and event.get("rawPath") == "/demo":
+        # A Function URL provides $default. Serve demo files through API Gateway.
+        if event.get("routeKey") != "GET /demo":
+            return response(404, {"error": "Unknown route"})
+        bucket = os.environ.get("DOCSHIFT_DEMO_BUCKET")
+        if not bucket:
+            return response(503, {"error": "Demo files are not configured"})
+        files = read_demo_files(bucket)
+        if files is None:
+            return response(502, {"error": "Demo files could not be loaded"})
+        return response(200, {"files": files})
     if method != "POST":
         return response(405, {"error": "POST required"})
     if event.get("rawPath") != "/compare":
