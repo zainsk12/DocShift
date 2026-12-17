@@ -1,31 +1,46 @@
-# DocShift | Manual deployment
+# Deploy DocShift
 
-The app runs offline unless you explicitly build a connected site. Use fictional documents only. No AWS keys belong in this project.
+The [published site](https://zainsk12.github.io/DocShift/) uses GitHub Pages and an AWS backend in Asia Pacific (Mumbai). Use fictional files for the demo. Keep AWS credentials out of the repository.
 
-## 1. Create a private function
+## Lambda
 
-Run `npm run package:lambda` from the repository root to generate `backend/docshift.zip`.
+1. Run `npm run package:lambda` from the repository root to generate `backend/docshift.zip`.
+2. In Mumbai, create an Event Function with Python 3.13 and x86_64. Use an execution role with basic CloudWatch logging permissions. Leave VPC and Function URL disabled for a fresh deployment.
+3. Upload the ZIP and confirm the handler is `lambda_function.lambda_handler`. Set the timeout to 10 seconds for the S3 sample reads.
+4. Create a private test event from [event.json](event.json). Expect HTTP status 200, four changed rules, and a revised deadline six days earlier.
 
-1. Keep the free plan. Review the Console Home credit indicator. Skip any paid upgrade. An optional budget alert does not limit usage.
-2. Choose Asia Pacific (Mumbai) and open Lambda → Functions → Create function.
-3. Select Author from scratch, name docshift-compare, Python 3.13, x86_64. Keep the default new execution role with basic logging permissions. Leave Function URL, VPC and additional integrations off. Create function.
-4. In Code → Upload from → .zip file, choose backend/docshift.zip and save. Check the runtime handler is lambda_function.lambda_handler.
-5. In Test create a private event called DocShiftSample. Paste backend/event.json, save and test. Expect statusCode 200, four changed rules and deadline days -6. If anything fails, keep the function private while troubleshooting.
+## Private sample bucket
 
-## 2. Prepare for public access
+1. In Mumbai, create a general purpose S3 bucket with Block all public access enabled and default SSE-S3 encryption.
+2. Upload the [original](../samples/original.pdf) and [revised](../samples/revised.pdf) fictional notices as `demo/v1/original.pdf` and `demo/v1/revised.pdf`.
+3. Add an IAM policy to the Lambda execution role granting `s3:GetObject` on the two exact object ARNs. Set the Lambda environment variable `DOCSHIFT_DEMO_BUCKET` to the bucket name.
+4. Run a private Lambda test event with the following JSON. Expect status 200 and a response containing the two PDF filenames and their Base64 data.
 
-1. Check Configuration → Concurrency. If available, set reserved concurrency to 2. Avoid provisioned concurrency. If the quota prevents this, pause to review the risk before going public.
-2. Limit CloudWatch log retention to a few days. Do not log notice text.
-3. Public traffic can consume credits. Neither CORS nor reserved concurrency caps total usage. If zero credit consumption is mandatory, keep the app offline.
-4. When ready for the demo, choose Configuration → Function URL → Create function URL. Select NONE only if you accept unauthenticated public access. Keep BUFFERED. Review the public permission notice.
-5. Configure CORS on the Function URL. Remove wildcard entries. Set allowed origin to https://zainsk12.github.io (no slash or repository path), allowed method POST, allowed header content-type. Leave credentials off. Save. Lambda handles the browser preflight.
-6. Copy the base Function URL. Opening it in a browser sends GET, which correctly produces 405. The app sends POST to /compare.
+```json
+{
+  "version": "2.0",
+  "routeKey": "GET /demo",
+  "rawPath": "/demo",
+  "requestContext": {
+    "http": { "method": "GET", "path": "/demo" }
+  }
+}
+```
 
-## 3. Prepare GitHub Pages
+## HTTP API and GitHub Pages
 
-1. Replace the example URL in `npm run pages -- https://YOUR-ID.lambda-url.ap-south-1.on.aws/` with your public Function URL. This generates `docs/` with the comparison endpoint. Run `npm run test:pages` for a local simulation before publishing.
-2. Once the generated docs/ files are committed and pushed, open GitHub repository Settings → Pages → Deploy from a branch → main → /docs → Save. GitHub Free requires a public repository.
-3. Visit https://zainsk12.github.io/DocShift/ signed out. Confirm Cloud comparison. Try the sample and check four changes and two new issues. Only the two notice texts and page numbers should appear in the request.
-4. Monitor invocations and remaining credits. After judging, delete the public Function URL and review remaining permissions, logs and resources.
+1. In Mumbai, create an API Gateway HTTP API with an auto-deploying `$default` stage. Attach `GET /demo` and `POST /compare` to the Lambda integration using payload format 2.0.
+2. Set the allowed CORS origin to `https://zainsk12.github.io`, methods to `GET` and `POST`, and allowed header to `content-type`. Leave credentials off. Adjust the origin if publishing under a different GitHub account.
+3. Build the frontend with the HTTP API's base invoke URL. The build writes the connected site to `docs/`.
 
-[Lambda URL configuration](https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html) · [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+   ```sh
+   npm ci
+   npm run pages -- https://YOUR-API-ID.execute-api.ap-south-1.amazonaws.com
+   ```
+
+4. Commit and push `docs/`. In GitHub **Settings → Pages**, select **Deploy from a branch → main → /docs**.
+5. Open the published site in a signed-out browser session and choose **Try the sample**. Verify that `GET /demo` returns both PDFs and `POST /compare` returns 200. The page should display four confirmed changes and two new issues for the fictional applicant. Confirm that the comparison request contains just the two extracted notices.
+
+Monitor Lambda invocations and Free Plan credits during the demo. API Gateway throttling is a best-effort request limit. If you kept a legacy Lambda Function URL for rollback, review whether to retire it after verifying the HTTP API deployment and confirming nothing else uses it.
+
+[HTTP API Lambda integrations](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-lambda.html) · [HTTP API CORS](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-cors.html) · [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)

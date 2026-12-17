@@ -1,6 +1,8 @@
 # DocShift
 
-DocShift helps students catch changes and mistakes before they submit a scholarship application. Choose a mode based on the files you have.
+DocShift helps students catch changes and mistakes before they submit a scholarship application. The project was built for **[AWS Winter League 2026](https://unstop.com/hackathons/aws-winter-league-2026-rajiv-gandhi-university-of-knowledge-technologies-rgukt-nuzvid-1820870)**.
+
+**[Open the live demo](https://zainsk12.github.io/DocShift/)** and choose **Try the sample** to compare two fictional scholarship notices.
 
 | Mode | What to upload | What you get |
 | --- | --- | --- |
@@ -88,11 +90,39 @@ Use clear print, simple tables or one labelled field per line. Month names or `Y
 - **Privacy** depends on the selected mode. Offline processing keeps all data on the device. FormGuard runs locally even in a connected build. In connected builds, NoticeLens and Complete Analysis send both notice texts, including corrections and page numbers, to `POST /compare` with a 128 KiB request limit. Original files, applicant records, supporting documents and simulator inputs stay in the browser. Use fictional data only.
 - **Saved progress** is optional. The browser stores a fingerprint and completed task IDs for one checklist. **Start over** clears the current session. **Delete all saved progress** removes the saved checklist.
 
-## Optional Python API and AWS deployment
+## AWS architecture
 
-After building, run `python backend/local.py` with Python 3.10+ and open [localhost](http://127.0.0.1:8765) to test the Lambda handler locally.
+The public frontend runs on GitHub Pages. The AWS backend runs in **Asia Pacific (Mumbai), `ap-south-1`**.
 
-The [deployment guide](backend/AWS.md) covers packaging the Python handler for AWS Lambda and configuring a GitHub Pages frontend. The connected setup has been tested locally with a simulated Function URL. Publishing the site and provisioning AWS resources are separate steps.
+```mermaid
+flowchart LR
+    Pages["GitHub Pages"] --> Browser["DocShift in the browser"]
+    Browser -->|GET /demo and POST /compare| Gateway["Amazon API Gateway HTTP API"]
+    Gateway --> Lambda["AWS Lambda"]
+    Lambda -->|Read two sample PDFs| S3[("Private Amazon S3 bucket")]
+    IAM["IAM execution role"] -.->|Grants object read and logging permissions| Lambda
+    Lambda --> Logs["Amazon CloudWatch Logs"]
+```
+
+| AWS service | Role in DocShift |
+| --- | --- |
+| **Amazon API Gateway** | Routes `GET /demo` and `POST /compare` to Lambda through the HTTP API's `$default` stage. Its CORS configuration allows the GitHub Pages origin. |
+| **AWS Lambda** | On `GET /demo`, reads and returns the two fictional sample PDFs. On `POST /compare`, compares extracted text and returns structured findings, evidence quotes, page numbers and any deadline shift. |
+| **Amazon S3** | Stores the fictional sample notices at `demo/v1/original.pdf` and `demo/v1/revised.pdf`. Block Public Access stays enabled. The demo uses the browser's bundled PDFs if the download fails. |
+| **AWS Identity and Access Management (IAM)** | The Lambda execution role has `s3:GetObject` access to the two sample keys and permissions to write Lambda logs to CloudWatch. |
+| **Amazon CloudWatch Logs** | Records Lambda invocation details, timeouts and errors for troubleshooting. |
+
+### What the cloud receives
+
+The connected **NoticeLens** and **Complete Analysis** modes send extracted text and page numbers from the original and revised notices to the comparison API. OCR, source-page annotations, applicant records, supporting files, FormGuard and the eligibility simulator run in the browser. **DynamoDB and Bedrock are outside the deployed architecture.**
+
+### Deployment and verification
+
+The [AWS deployment guide](backend/AWS.md) covers the Lambda ZIP, private bucket, IAM permissions, API Gateway and publishing the `main` branch's `/docs` folder. The project was deployed on the AWS Free Plan. Eligible AWS usage can draw down Free Tier credits.
+
+The published demo was verified in a signed-out browser. `GET /demo` returned the two S3 files, and `POST /compare` returned **HTTP 200**, **four changed rules** and a deadline **six days earlier**. The browser then showed **two new issues** for the sample applicant. FormGuard's correction recheck and Complete Analysis also passed on the published site.
+
+For a local API test, build the project, run `python backend/local.py` with Python 3.10+, and open [localhost](http://127.0.0.1:8765).
 
 ## Tests
 
