@@ -14,7 +14,7 @@ Each mode includes a fictional example. Select **Try FormGuard** to explore a fi
 
 In the fictional sample, a student with **68%** cleared the original 60% cutoff. The revised notice raises it to 70%, makes a missing certificate mandatory and moves the deadline forward by six days. The income ceiling also drops, but the student still meets it.
 
-![DocShift comparing four scholarship requirements and highlighting the two new issues for the sample applicant](assets/comparison.png)
+![DocShift comparing four scholarship requirements and highlighting the two new issues for the sample applicant](backend/assets/comparison.png)
 
 ## Run locally
 
