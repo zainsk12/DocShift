@@ -3,8 +3,9 @@ import {resolve,join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
 export function preparePages(base, dir='docs'){
-  if(!/^https:\/\/[a-z0-9]+\.lambda-url\.[a-z0-9-]+\.on\.aws\/?(?:compare)?$/.test(base||'')){
-    throw Error('Supply a public HTTPS Lambda Function URL, without credentials, query or fragment.')
+  const awsEndpoint = /^https:\/\/[a-z0-9]+\.(?:lambda-url\.[a-z0-9-]+\.on\.aws|execute-api\.[a-z0-9-]+\.amazonaws\.com)(?:\/compare)?\/?$/
+  if(!awsEndpoint.test(base||'')){
+    throw Error('Supply a public HTTPS Lambda Function URL or default-stage API Gateway invoke URL, without credentials, query or fragment.')
   }
   const endpoint=new URL('/compare',base).href
   const html=readFileSync('web/index.html','utf8')

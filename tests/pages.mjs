@@ -4,7 +4,10 @@ import {execFileSync} from 'node:child_process'
 import {chromium} from 'playwright'
 import {preparePages} from '../pages.mjs'
 const dir=mkdtempSync('node_modules/pages-test-')
-const base='https://example.lambda-url.ap-south-1.on.aws/'
+const base='https://example.execute-api.ap-south-1.amazonaws.com/'
+const lambdaBase='https://example.lambda-url.ap-south-1.on.aws/'
+assert.equal(preparePages(lambdaBase,dir),lambdaBase+'compare')
+assert.throws(()=>preparePages(base+'stage',dir))
 assert.throws(()=>preparePages('https://example.org',dir))
 assert.equal(preparePages(base,dir),base+'compare')
 const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'chrome'})
